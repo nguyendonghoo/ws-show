@@ -15,6 +15,7 @@ final class Slot {
     var prevPlayerLayer: AVPlayerLayer?          // unused: a 2nd AVPlayerLayer goes black when the output is on another display
     var prevVideo: CALayer?                        // console preview, fed by frameOutputs (works whatever display the output is on)
     var frameOutputs: [ObjectIdentifier: AVPlayerItemVideoOutput] = [:]
+    var frameAttrs: [String: Any] = [:]
     var imageIndex = 0
     var imageTimer: Timer?
     var observers: [NSObjectProtocol] = []
@@ -237,11 +238,9 @@ final class PlayerEngine {
         let pw: CGFloat = 640, ph = (pw * natural.height / max(natural.width, 1)).rounded()
         let attrs: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
                                     kCVPixelBufferWidthKey as String: Int(pw), kCVPixelBufferHeightKey as String: Int(max(ph, 2))]
-        for it in slot.looper?.loopingPlayerItems ?? [item] {
-            let o = AVPlayerItemVideoOutput(pixelBufferAttributes: attrs)
-            it.add(o)
-            slot.frameOutputs[ObjectIdentifier(it)] = o
-        }
+        // Outputs are attached lazily in previewTick to whatever item is current: an AVPlayerLooper over a
+        // not-yet-loaded single file creates its replica items later, so a snapshot here would miss them.
+        slot.frameAttrs = attrs
         let pv = CALayer()
         pv.contentsGravity = .resizeAspect
         pv.frame = slot.prev.bounds
@@ -341,7 +340,13 @@ final class PlayerEngine {
     private func previewTick() {
         let host = CACurrentMediaTime()
         for s in [current].compactMap({ $0 }) + outgoing {
-            guard let item = s.player?.currentItem, let o = s.frameOutputs[ObjectIdentifier(item)], let layer = s.prevVideo else { continue }
+            guard let item = s.player?.currentItem, let layer = s.prevVideo else { continue }
+            guard let o = s.frameOutputs[ObjectIdentifier(item)] else {
+                let o = AVPlayerItemVideoOutput(pixelBufferAttributes: s.frameAttrs)
+                item.add(o)
+                s.frameOutputs[ObjectIdentifier(item)] = o
+                continue
+            }
             let t = o.itemTime(forHostTime: host)
             guard (o.hasNewPixelBuffer(forItemTime: t) || layer.contents == nil),
                   let pb = o.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) else { continue }
