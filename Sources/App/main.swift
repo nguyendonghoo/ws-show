@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct WSShowMain {
-    static func main() {
+    @MainActor static func main() {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -12,17 +12,91 @@ struct WSShowMain {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
+    let model = AppModel()
+
     func applicationDidFinishLaunching(_ note: Notification) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        Theme.registerFonts()
+        buildMenu()
+        model.onShowChanged = { [unowned self] in
+            if model.playback == nil { model.playback = Playback(model: model) }
+            model.playback?.showChanged()
+        }
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         window.title = "WS Show"
-        window.contentView = NSHostingView(rootView: Text("WS Show"))
-        window.center()
+        window.titlebarAppearsTransparent = true
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.minSize = NSSize(width: 1100, height: 700)
+        window.contentView = NSHostingView(rootView: ConsoleView().environment(model))
+        window.setFrameAutosaveName("WSShowConsole")
+        if !window.setFrameUsingName("WSShowConsole") { window.center() }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        model.reopenLast()
+        // Dev hook: `kill -USR1 <pid>` renders the app's own windows to build/snapshots/ (never the rest of the screen).
+        signal(SIGUSR1, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+        src.setEventHandler { MainActor.assumeIsolated { AppDelegate.snapshot() } }
+        src.resume()
+        snapshotSource = src
     }
+
+    var snapshotSource: DispatchSourceSignal?
+
+    static func snapshot() {
+        let dir = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("snapshots")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for (i, w) in NSApp.windows.enumerated() where w.isVisible {
+            guard let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+            v.cacheDisplay(in: v.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("window-\(i).png"))
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    private func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem(); main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Ẩn WS Show", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Thoát WS Show", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        let fileItem = NSMenuItem(); main.addItem(fileItem)
+        let file = NSMenu(title: "Show")
+        file.addItem(MenuAction.item("Tạo show mới…", "n") { [unowned self] in model.newShow() })
+        file.addItem(MenuAction.item("Mở show…", "o") { [unowned self] in model.openShowPanel() })
+        file.addItem(.separator())
+        file.addItem(withTitle: "Đóng cửa sổ", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileItem.submenu = file
+
+        let editItem = NSMenuItem(); main.addItem(editItem)
+        let edit = NSMenu(title: "Sửa")
+        edit.addItem(withTitle: "Hoàn tác", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Cắt", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Chép", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Dán", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Chọn tất cả", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        NSApp.mainMenu = main
+    }
+}
+
+/// Closure-backed menu item target.
+final class MenuAction: NSObject {
+    let block: () -> Void
+    init(_ block: @escaping () -> Void) { self.block = block }
+    @objc func run() { block() }
+    static var keep: [MenuAction] = []
+    static func item(_ title: String, _ key: String, _ block: @escaping () -> Void) -> NSMenuItem {
+        let a = MenuAction(block); keep.append(a)
+        let i = NSMenuItem(title: title, action: #selector(run), keyEquivalent: key); i.target = a
+        return i
+    }
 }
