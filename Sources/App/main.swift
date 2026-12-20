@@ -90,6 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let p = cur.player { lines.append("tcs=\(p.timeControlStatus.rawValue) reason=\(p.reasonForWaitingToPlay?.rawValue ?? "-") item=\(p.currentItem?.status.rawValue ?? -1) err=\(p.currentItem?.error?.localizedDescription ?? "-") alive=\(Slot.alive.count) layers=\(pb.engine.debugLayersOnScreen) fading=\(pb.engine.debugFading) waiting=\(pb.engine.debugWaiting) transport.trans=\(pb.transport.isTransitioning)") }
             lines.append("player rate=\(cur.player?.rate ?? -1) ready=\(cur.outPlayerLayer?.isReadyForDisplay ?? false) opacity=\(cur.out.opacity) vol=\(cur.player?.volume ?? -1) t=\(cur.player?.currentTime().seconds ?? -1)")
         }
+        if let d = NSApp.delegate as? AppDelegate {
+            for i in d.model.preflight { lines.append("preflight \(i.severity): \(i.message)") }
+        }
         try? lines.joined(separator: "\n").write(to: dir.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
     }
 

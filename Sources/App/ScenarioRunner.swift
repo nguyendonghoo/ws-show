@@ -85,6 +85,19 @@ final class ScenarioRunner {
         a { [unowned self] in self.model.commit { $0.emergencyCue = img } }
         click(c3); w(1.2); a { [unowned self] in self.say("  Backup bg"); self.pb.emergencyBackground() }; c("27 Backup bg on", live: img, playing: false)
         a { [unowned self] in self.say("  Backup bg again"); self.pb.emergencyBackground() }; c("28 Backup bg pressed again → back to c3", live: c3)
+        // cell audio edited while a group is on air must apply at once
+        click(G); c("29 G on air", live: G)
+        a { [unowned self] in
+            self.model.commit { s in
+                for t in s.tabs.indices { for si in s.tabs[t].sections.indices { for b in s.tabs[t].sections[si].blocks.indices where s.tabs[t].sections[si].blocks[b].id == G.block {
+                    s.tabs[t].sections[si].blocks[b].cells[0].muted = true } } }
+            }
+        }
+        w(0.5)
+        a { [unowned self] in
+            let v = self.pb.engine.debugFirstSegmentVolume
+            if v != 0 { self.failures += 1; self.say("FAIL  30 muting a cell of the live group did not reach the audio mix (volume \(v.map { "\($0)" } ?? "nil"))") } else { self.say("PASS  30 mute cell in live group") }
+        }
         a { [unowned self] in self.say("DONE failures=\(self.failures)") }
         next()
     }

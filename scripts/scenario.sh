@@ -11,3 +11,4 @@ for i in $(seq 1 60); do
   pgrep -f "MacOS/WS Show" >/dev/null || { echo "APP DIED"; break; }
 done
 grep -v "^  " build/scenario.log
+pkill -f "MacOS/WS Show" 2>/dev/null; true

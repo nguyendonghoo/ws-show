@@ -20,6 +20,8 @@ final class Slot {
     var isLoop = false
     var gain: Float = 1          // target audio gain for this slot
     var cellGains: [Float] = []  // for single video: cell gain; composition handles per-segment
+    var segmentStarts: [CMTime] = []                       // group: where each cell starts in the composition
+    var audioTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
 
     /// Every slot not yet torn down (debug / scenario checks).
     static var alive = NSHashTable<Slot>.weakObjects()
@@ -198,7 +200,9 @@ final class PlayerEngine {
             slot.cellGains = [c.muted ? 0 : Float(c.volume)]
         } else {
             guard let comp = Self.composition(urls: urls, cells: block.cells) else { return nil }
-            item = comp
+            item = comp.item
+            slot.segmentStarts = comp.starts
+            slot.audioTrackID = comp.audioTrackID
             slot.cellGains = [1]
         }
         let loop = block.settings.playMode == .loop
@@ -245,11 +249,12 @@ final class PlayerEngine {
     }
 
     /// Joins clips into one item; normalises size/orientation (aspect-fit into the first clip's size) and per-cell volume.
-    static func composition(urls: [URL], cells: [Cell]) -> AVPlayerItem? {
+    static func composition(urls: [URL], cells: [Cell]) -> (item: AVPlayerItem, starts: [CMTime], audioTrackID: CMPersistentTrackID)? {
         let comp = AVMutableComposition()
         guard let vTrack = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let aTrack = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { return nil }
         var cursor = CMTime.zero
+        var starts: [CMTime] = []
         var renderSize = CGSize.zero
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: vTrack)
         let mixParams = AVMutableAudioMixInputParameters(track: aTrack)
@@ -273,6 +278,7 @@ final class PlayerEngine {
             t = t.concatenating(CGAffineTransform(scaleX: scale, y: scale))
             t = t.concatenating(CGAffineTransform(translationX: (renderSize.width - size.width * scale) / 2, y: (renderSize.height - size.height * scale) / 2))
             layer.setTransform(t, at: cursor)
+            starts.append(cursor)
             let c = i < cells.count ? cells[i] : nil
             mixParams.setVolume(c.map { $0.muted ? 0 : Float($0.volume) } ?? 1, at: cursor)
             cursor = cursor + asset.duration
@@ -290,7 +296,29 @@ final class PlayerEngine {
         let item = AVPlayerItem(asset: comp)
         item.videoComposition = vc
         item.audioMix = mix
-        return item
+        return (item, starts, aTrack.trackID)
+    }
+
+    /// Per-cell volumes for a group, as an audio mix over its segments.
+    static func audioMix(trackID: CMPersistentTrackID, starts: [CMTime], cells: [Cell]) -> AVAudioMix {
+        let p = AVMutableAudioMixInputParameters()
+        p.trackID = trackID
+        for (i, t) in starts.enumerated() {
+            let c = i < cells.count ? cells[i] : nil
+            p.setVolume(c.map { $0.muted ? 0 : Float($0.volume) } ?? 1, at: t)
+        }
+        let mix = AVMutableAudioMix(); mix.inputParameters = [p]
+        return mix
+    }
+
+    /// Re-read the block's cell audio (mute / volume) into the slot: single clip → gain, group → audio mix on every looping copy.
+    private func refreshCellAudio(_ s: Slot) {
+        guard let b = show.block(s.cue) else { return }
+        if b.cells.count == 1 { s.cellGains = [b.cells[0].muted ? 0 : Float(b.cells[0].volume)]; return }
+        guard !s.segmentStarts.isEmpty else { return }
+        let mix = Self.audioMix(trackID: s.audioTrackID, starts: s.segmentStarts, cells: b.cells)
+        let items = s.looper?.loopingPlayerItems ?? [s.player?.currentItem].compactMap { $0 }
+        for it in items { it.audioMix = mix }
     }
 
     // MARK: images
@@ -358,6 +386,7 @@ final class PlayerEngine {
         outContent.addSublayer(slot.out)
         prevContent.addSublayer(slot.prev)
         slot.out.frame = outContent.bounds; slot.prev.frame = prevContent.bounds
+        refreshCellAudio(slot)          // a preloaded slot may carry audio settings from before the last edit
         slot.gain = targetGain(for: slot)
         let secs = transition == .cut ? 0 : seconds
 
@@ -467,8 +496,8 @@ final class PlayerEngine {
     private func targetGain(for s: Slot) -> Float { masterGain * (s.cellGains.first ?? 1) }
 
     func applyGains(ramp: Double) {
-        guard let cur = current, let b = show.block(cur.cue) else { return }
-        if b.cells.count == 1 { cur.cellGains = [b.cells[0].muted ? 0 : Float(b.cells[0].volume)] }
+        guard let cur = current else { return }
+        refreshCellAudio(cur)
         cur.gain = targetGain(for: cur)
         if pendingFinish == nil { cur.player?.volume = cur.gain }
     }
@@ -481,6 +510,13 @@ final class PlayerEngine {
     var debugPlayingPlayers: Int { Slot.alive.allObjects.filter { ($0.player?.rate ?? 0) > 0 }.count }
     var debugFading: Bool { pendingFinish != nil }
     var debugWaiting: Bool { waitingSlot != nil }
+    /// Volume the group's audio mix gives the first segment (scenario checks).
+    var debugFirstSegmentVolume: Float? {
+        guard let item = current?.player?.currentItem, let p = item.audioMix?.inputParameters.first else { return nil }
+        var s: Float = -1, e: Float = -1, r = CMTimeRange()
+        _ = p.getVolumeRamp(for: CMTime(value: 1, timescale: 600), startVolume: &s, endVolume: &e, timeRange: &r)
+        return s
+    }
 
     func stopAll() {
         allSlots.forEach { $0.tearDown() }
