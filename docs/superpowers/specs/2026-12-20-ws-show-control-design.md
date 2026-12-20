@@ -342,3 +342,12 @@ Không dùng Esc cho thao tác nguy hiểm.
   - 1 lần: hết bài cuối thì im; Lặp: quay lại bài đầu.
 - Hạ nhạc theo cue (§5.3 "Nhạc nền khi cue chạy") vẫn giữ, nhân lên trên âm lượng dòng nhạc.
 - Thanh dưới cùng còn: tên bài đang phát + thuộc phần nào, **âm lượng tổng nhạc nền**, N (phát/tạm dừng), ⏭. Không còn playlist chung.
+
+## 12. Nút khẩn cấp (người dùng bổ sung 2026-12-20)
+
+Khu **KHẨN CẤP** luôn hiện ở cột phải (nổi bật ở chế độ Diễn), mỗi nút một cú bấm, có trạng thái sáng khi đang bật:
+- **Màn đen** (B) · **Logo** (L) — như §9.
+- **Nền dự phòng** — cue do người dùng chọn trước (chuột phải ô/cụm → "Đặt làm nền dự phòng"); bấm là chuyển ngay (mờ 0,3 s), bỏ qua debounce. Chưa đặt → dùng Logo.
+- **Tắt hết tiếng** — tắt ngay video + nhạc nền (bấm lại để mở). Nút trên màn hình không cần giữ (phím M vẫn giữ 1 s).
+- **Dừng nhạc nền** — mờ nhạc ra trong 0,5 s.
+- **Tạm dừng / Tiếp tục video** — đứng hình tại chỗ.

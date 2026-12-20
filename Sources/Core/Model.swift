@@ -77,6 +77,7 @@ struct Show: Codable, Equatable {
     var blackoutMutesVideo = true
     var defaultCellMuted = false
     var defaultCellVolume = 1.0
+    var emergencyCue: CueRef?
 
     init(name: String, media: [MediaItem] = [], tabs: [ScriptTab] = []) {
         self.name = name; self.media = media; self.tabs = tabs
