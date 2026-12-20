@@ -45,3 +45,21 @@ func editingTests() {
         check(show.tabs[0].sections[2].blocks[0].cells[0].id == cell.id, "inserted at index 0 of target")
     }
 }
+
+func removeMediaTests() {
+    suite("remove_media") {
+        var show = makeFixture().show
+        let v1 = show.tabs[0].sections[0].blocks[0].cells[0].media      // in group G(v1,v2)
+        let track = UUID()
+        show.media.append(MediaItem(id: track, name: "song", kind: .audio, path: "media/s.m4a", linked: false, bookmark: nil, duration: 3))
+        show.tabs[0].sections[1].music = MusicLane(tracks: [track])
+        check(usageCount(of: v1, in: show) == 1, "v1 used once")
+        let r = removeMedia(v1, from: show)
+        check(r.item(v1) == nil, "media gone")
+        check(r.tabs[0].sections[0].blocks[0].cells.count == 1 && !r.tabs[0].sections[0].blocks[0].isGroup, "group shrinks to single")
+        let r2 = removeMedia(track, from: r)
+        check(r2.tabs[0].sections[1].music?.tracks.isEmpty == true, "removed from lane")
+        let v5 = show.tabs[0].sections[1].blocks[0].cells[0].media
+        check(removeMedia(v5, from: show).tabs[0].sections[1].blocks.count == 1, "empty block removed")
+    }
+}

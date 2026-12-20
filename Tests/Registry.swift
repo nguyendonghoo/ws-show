@@ -6,4 +6,5 @@ func runAllSuites() {
     run("importer", importerTests)
     run("editing", editingTests)
     run("device", deviceFallbackTests)
+    run("remove", removeMediaTests)
 }

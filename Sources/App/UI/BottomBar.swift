@@ -103,6 +103,11 @@ struct LibraryChip: View {
         .padding(.horizontal, 6).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panelHi))
         .onDrag { NSItemProvider(object: "media:\(item.id.uuidString)" as NSString) }
+        .contextMenu {
+            if model.mode == .edit {
+                Button(L("Delete from show", "Xoá khỏi show"), role: .destructive) { model.deleteMedia(item.id) }
+            }
+        }
         .help(L("Drag into a section (or a music lane)", "Kéo vào một phần (hoặc dòng nhạc nền)"))
     }
 }

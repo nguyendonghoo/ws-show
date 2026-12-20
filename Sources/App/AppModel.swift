@@ -261,6 +261,29 @@ final class AppModel {
         }
     }
 
+    // MARK: library
+
+    func deleteMedia(_ id: UUID) {
+        guard mode == .edit, let item = show.item(id) else { return }
+        let used = usageCount(of: id, in: show)
+        if used > 0 {
+            let a = NSAlert()
+            a.messageText = L("Delete \"\(item.name)\"?", "Xoá \"\(item.name)\"?")
+            a.informativeText = L("It is used in \(used) place(s) in the script. Those cells will be removed too.",
+                                  "File đang dùng ở \(used) chỗ trong kịch bản. Các ô đó sẽ bị xoá theo.")
+            a.addButton(withTitle: L("Cancel", "Huỷ"))
+            a.addButton(withTitle: L("Delete", "Xoá"))
+            guard a.runModal() == .alertSecondButtonReturn else { return }
+        }
+        commit { $0 = removeMedia(id, from: $0) }
+        selection = []; selectedBlock = nil
+        if let store {
+            if !item.linked { try? FileManager.default.removeItem(at: store.url(for: item)) }
+            try? FileManager.default.removeItem(at: store.thumbsDir.appendingPathComponent("\(id).jpg"))
+        }
+        thumbCache[id] = nil
+    }
+
     // MARK: import
 
     func importURLs(_ urls: [URL], into section: UUID?, link: Bool = false) {

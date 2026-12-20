@@ -59,3 +59,28 @@ func moveCell(_ cellID: UUID, toSection target: UUID, index: Int, in show: Show)
     }
     return s
 }
+
+/// How many script cells and lane tracks use this media.
+func usageCount(of media: UUID, in show: Show) -> Int {
+    show.tabs.flatMap(\.sections).reduce(0) { n, s in
+        n + s.blocks.flatMap(\.cells).filter { $0.media == media }.count + (s.music?.tracks.filter { $0 == media }.count ?? 0)
+    }
+}
+
+/// Remove a media item from the library and every place that uses it.
+func removeMedia(_ media: UUID, from show: Show) -> Show {
+    var s = show
+    s.media.removeAll { $0.id == media }
+    for t in s.tabs.indices {
+        for i in s.tabs[t].sections.indices {
+            for b in s.tabs[t].sections[i].blocks.indices {
+                s.tabs[t].sections[i].blocks[b].cells.removeAll { $0.media == media }
+                if s.tabs[t].sections[i].blocks[b].cells.count <= 1 { s.tabs[t].sections[i].blocks[b].isGroup = false }
+            }
+            s.tabs[t].sections[i].blocks.removeAll { $0.cells.isEmpty }
+            s.tabs[t].sections[i].music?.tracks.removeAll { $0 == media }
+        }
+    }
+    if let e = s.emergencyCue, s.block(e) == nil { s.emergencyCue = nil }
+    return s
+}
