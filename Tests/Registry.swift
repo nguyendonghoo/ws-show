@@ -5,4 +5,5 @@ func runAllSuites() {
     run("gain", gainPreflightTests)
     run("importer", importerTests)
     run("editing", editingTests)
+    run("device", deviceFallbackTests)
 }

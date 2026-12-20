@@ -9,7 +9,7 @@ enum Mode: String { case edit, live }
 final class AppModel {
     var show = Show(name: "")
     var store: ShowStore?
-    var mode: Mode = .edit
+    var mode: Mode = .edit { didSet { playback?.output.fenceCursor = mode == .live; if mode == .live { selection = []; selectedBlock = nil } } }
     var selection: Set<UUID> = []           // selected cell ids
     var selectedBlock: CueRef?
     var viewTab: UUID?                      // tab shown in the script panel

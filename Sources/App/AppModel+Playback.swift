@@ -1,10 +1,11 @@
 import Foundation
 
-// Playback wiring is filled in by later tasks (engine, transport, music).
 extension AppModel {
-    var liveRef: CueRef? { playback?.transport.live }
-    var nextRef: CueRef? { playback?.transport.next }
-    var musicSectionID: UUID? { playback?.transport.musicSection }
+    var liveRef: CueRef? { _ = playback?.tick; return playback?.transport.live }
+    var nextRef: CueRef? { _ = playback?.tick; return playback?.transport.next }
+    var musicSectionID: UUID? { playback?.music.nowSection }
 
     func fire(_ ref: CueRef) { playback?.fire(ref) }
+
+    func setEmergency(_ ref: CueRef?) { commit { $0.emergencyCue = ref } }
 }

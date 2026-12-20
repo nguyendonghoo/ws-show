@@ -38,6 +38,7 @@ struct TabBar: View {
                 }
             }
         }
+        .frame(height: Theme.headerRowHeight)
     }
 }
 
@@ -97,6 +98,13 @@ struct SectionView: View {
                     Text(section.name).font(Theme.display(18)).foregroundStyle(Theme.text)
                         .onTapGesture(count: 2) { if model.mode == .edit { model.renaming = section.id } }
                 }
+                if !section.blocks.isEmpty {
+                    Button { model.playback?.fireSection(section, tab: tabID) } label: {
+                        Label("Chạy phần", systemImage: "play.fill").font(Theme.body(12, weight: .bold))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Capsule().fill(Theme.green.opacity(0.85)))
+                    }.buttonStyle(.plain).help("Chạy từ đầu phần này")
+                }
                 Spacer()
                 if model.mode == .edit {
                     Menu {
@@ -119,14 +127,14 @@ struct SectionView: View {
                         Text(model.mode == .edit ? "Kéo video / hình / PDF vào đây" : "(trống)")
                             .font(Theme.body(13)).foregroundStyle(Theme.muted)
                             .frame(width: 260, height: 68)
-                            .background(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [5])))
+                            .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [5])))
                     }
                 }
                 MusicLaneView(section: section)
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(targeted ? Theme.blue.opacity(0.18) : Theme.panel))
+        .background(RoundedRectangle(cornerRadius: Theme.radiusSection).fill(targeted ? Theme.blue.opacity(0.18) : Theme.panel))
         .onDrop(of: [.fileURL, .plainText], isTargeted: $targeted) { providers in
             guard model.mode == .edit else { return false }
             handleDrop(providers, model: model, section: section.id)
@@ -177,13 +185,15 @@ struct BlockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text(badge).font(Theme.body(10, weight: .heavy))
+                Text(badge).font(Theme.body(10, weight: .heavy)).fixedSize()
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(isLive ? Theme.orange : (isNext ? Theme.blue : Theme.panelHi)))
-                if isLive { Text("LIVE").font(Theme.body(10, weight: .heavy)).foregroundStyle(Theme.orange) }
-                else if isNext { Text("KẾ TIẾP").font(Theme.body(10, weight: .heavy)).foregroundStyle(Color.white) }
+                if isLive { Text("LIVE").font(Theme.body(10, weight: .heavy)).foregroundStyle(Theme.orange).fixedSize() }
+                else if isNext { Text("KẾ TIẾP").font(Theme.body(10, weight: .heavy)).foregroundStyle(Color.white).fixedSize() }
             }
-            .padding(.trailing, model.mode == .edit ? 22 : 0)
+            .fixedSize()
+            .padding(.trailing, model.mode == .edit ? 36 : 0)
+            .frame(minHeight: model.mode == .edit ? 30 : 0)
             FlowLayout(spacing: 6) {
                 ForEach(Array(block.cells.enumerated()), id: \.element.id) { i, c in
                     CellView(cell: c, ref: ref, index: i, liveIndex: isLive ? model.playback?.transport.liveItemIndex : nil)
@@ -193,14 +203,29 @@ struct BlockView: View {
         .padding(8)
         .overlay(alignment: .topTrailing) {
             if model.mode == .edit {
-                Button { model.fire(ref) } label: { Image(systemName: "play.fill") }
-                    .buttonStyle(.plain).foregroundStyle(Theme.green).help("Chạy thật lên màn chiếu").padding(8)
+                Button { model.fire(ref) } label: {
+                    Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30).background(Circle().fill(Theme.green))
+                }
+                .buttonStyle(.plain).help("Chạy thật lên màn chiếu").padding(6)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 20).fill(Color(hex: 0x16181c)))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(accent, lineWidth: (isLive || isNext) ? 3 : 1.5))
-        .background(RoundedRectangle(cornerRadius: 20).fill(isLive ? Theme.orange : (isNext ? Theme.blue : .clear)).offset(x: 6, y: 6))
+        .background(RoundedRectangle(cornerRadius: Theme.radiusBlock).fill(Color(hex: 0x16181c)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusBlock).stroke(accent, lineWidth: (isLive || isNext) ? 3 : 1.5))
+        .background(RoundedRectangle(cornerRadius: Theme.radiusBlock).fill(isLive ? Theme.orange : (isNext ? Theme.blue : .clear)).offset(x: 6, y: 6))
+        .overlay(alignment: .bottomTrailing) {
+            if model.show.emergencyCue == ref {
+                Text("DỰ PHÒNG").font(Theme.body(9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.coral)).padding(6)
+            }
+        }
         .contentShape(Rectangle())
+        .contextMenu {
+            Button(model.show.emergencyCue == ref ? "Bỏ nền dự phòng" : "Đặt làm nền dự phòng") {
+                model.setEmergency(model.show.emergencyCue == ref ? nil : ref)
+            }
+            if model.mode == .edit && block.isGroup { Button("Tách cụm") { model.ungroup(ref) } }
+        }
         .onTapGesture {
             if model.mode == .live { model.fire(ref) } else { model.selectedBlock = ref }
         }
@@ -226,7 +251,7 @@ struct CellView: View {
                     else { Rectangle().fill(Theme.panelHi).overlay(Image(systemName: item?.kind == .image ? "photo" : "film").foregroundStyle(Theme.muted)) }
                 }
                 .frame(width: 120, height: 68).clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
                 if item?.kind == .video {
                     Button { model.setCellAudio(cell.id, muted: !cell.muted) } label: {
                         HStack(spacing: 2) {

@@ -16,14 +16,20 @@ struct WSShowMain {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     let model = AppModel()
+    var keyboard: Keyboard?
 
     func applicationDidFinishLaunching(_ note: Notification) {
         Theme.registerFonts()
         buildMenu()
         model.onShowChanged = { [unowned self] in
-            if model.playback == nil { model.playback = Playback(model: model) }
+            if let store = model.store, model.playback?.store !== store {
+                model.playback?.shutdown()
+                model.playback = Playback(model: model, store: store)
+                model.playback?.output.fenceCursor = model.mode == .live
+            }
             model.playback?.showChanged()
         }
+        keyboard = Keyboard(model: model)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
@@ -43,7 +49,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         src.setEventHandler { MainActor.assumeIsolated { AppDelegate.snapshot() } }
         src.resume()
         snapshotSource = src
+        // Dev hook: `kill -USR2 <pid>` presses GO (for scripted checks without keyboard access).
+        signal(SIGUSR2, SIG_IGN)
+        let go = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+        go.setEventHandler { [unowned self] in MainActor.assumeIsolated { self.model.playback?.go() } }
+        go.resume()
+        goSource = go
     }
+
+    var goSource: DispatchSourceSignal?
 
     var snapshotSource: DispatchSourceSignal?
 
@@ -55,9 +69,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             v.cacheDisplay(in: v.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("window-\(i).png"))
         }
+        // Status for scripted checks: window frames (top-left origin) + engine state.
+        let primaryH = NSScreen.screens.first?.frame.maxY ?? 0
+        var lines: [String] = []
+        for w in NSApp.windows where w.isVisible {
+            let f = w.frame
+            lines.append("window \(w.title.isEmpty ? "untitled" : w.title)|\(Int(f.minX)),\(Int(primaryH - f.maxY)),\(Int(f.width)),\(Int(f.height))")
+        }
+        if let d = NSApp.delegate as? AppDelegate, let pb = d.model.playback, let cur = pb.engine.current {
+            lines.append("live=\(pb.liveTitle) next=\(pb.nextTitle) blackout=\(pb.transport.blackout) music=\(pb.music.nowPlaying ?? "-") playing=\(pb.music.isPlaying)")
+            lines.append("player rate=\(cur.player?.rate ?? -1) ready=\(cur.outPlayerLayer?.isReadyForDisplay ?? false) opacity=\(cur.out.opacity) vol=\(cur.player?.volume ?? -1) t=\(cur.player?.currentTime().seconds ?? -1)")
+        }
+        try? lines.joined(separator: "\n").write(to: dir.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if model.mode == .live, !(keyboard?.confirm("Đang diễn — thoát thật?") ?? true) { return .terminateCancel }
+        model.playback?.shutdown()
+        return .terminateNow
+    }
 
     private func buildMenu() {
         let main = NSMenu()

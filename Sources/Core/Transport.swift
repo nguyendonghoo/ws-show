@@ -61,8 +61,9 @@ final class Transport {
         return cmds
     }
 
-    func fire(_ ref: CueRef, now: TimeInterval) -> [PlayerCommand] {
-        guard ref != live, show.block(ref) != nil, accept(now) else { return [] }
+    func fire(_ ref: CueRef, now: TimeInterval, force: Bool = false) -> [PlayerCommand] {
+        guard ref != live, show.block(ref) != nil else { return [] }
+        if force { lastAction = now } else if !accept(now) { return [] }
         return finishPendingTransition() + start(ref)
     }
 
@@ -119,6 +120,10 @@ final class Transport {
     }
 
     func transitionFinished() { isTransitioning = false }
+
+    /// Music was stopped or switched by hand.
+    func musicStopped() { musicSection = nil }
+    func musicStarted(section: UUID) { musicSection = section }
 
     // MARK: internals
 

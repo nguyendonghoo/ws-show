@@ -15,6 +15,10 @@ enum Theme {
     static let peach = Color(hex: 0xffcba4)
     static let text = Color.white.opacity(0.92)
     static let muted = Color.white.opacity(0.55)
+    static let radiusBlock: CGFloat = 12
+    static let radiusSection: CGFloat = 10
+    static let radiusPanel: CGFloat = 10
+    static let headerRowHeight: CGFloat = 40
 
     static var background: LinearGradient {
         LinearGradient(colors: [bgTop, bgBottom], startPoint: .top, endPoint: .bottom)
@@ -70,7 +74,7 @@ struct FlowLayout: Layout {
 
 struct PanelStyle: ViewModifier {
     func body(content: Content) -> some View {
-        content.padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+        content.padding(12).background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(Theme.panel))
     }
 }
 extension View { func panel() -> some View { modifier(PanelStyle()) } }
@@ -83,7 +87,7 @@ struct PillButton: ButtonStyle {
             .font(Theme.body(13, weight: .semibold))
             .foregroundStyle(Theme.text)
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 10).fill(active ? color : (configuration.isPressed ? Theme.panelHi.opacity(1.5) : Theme.panelHi)))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(active ? color : .clear, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 8).fill(active ? color : (configuration.isPressed ? Theme.panelHi.opacity(1.5) : Theme.panelHi)))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? color : .clear, lineWidth: 1))
     }
 }
