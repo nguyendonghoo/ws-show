@@ -40,7 +40,7 @@ final class ScenarioRunner {
     func go() { a { [unowned self] in self.say("  GO"); self.pb.go() } }
 
     func start() {
-        let G = cue(0, "Đón khách"), c5 = cue(0, "Khai mạc", 0), c3 = cue(0, "Khai mạc", 1), H = cue(0, "Quiz")
+        let G = cue(0, "Welcome"), c5 = cue(0, "Opening", 0), c3 = cue(0, "Opening", 1), H = cue(0, "Quiz")
         let img = CueRef(tab: model.show.tabs[1].id, block: model.show.tabs[1].sections[0].blocks[0].id)
         a { [unowned self] in self.say("scenario run \(Date())")
             if self.pb.transport.blackout { self.pb.toggleBlackout() }
@@ -142,7 +142,9 @@ final class ScenarioRunner {
             self.model.reloadIfChangedOnDisk()
         }
         w(1.5)
-        a { [unowned self] in self.say(self.model.selectedBlock == nil ? "PASS  32 external rewrite with inspector open (no crash, selection cleared)" : "FAIL  32 selection still points at a removed block") }
+        a { [unowned self] in let ok = self.model.selectedBlock.map { self.model.show.block($0) != nil } ?? true
+            if !ok { self.failures += 1 }
+            self.say(ok ? "PASS  32 external rewrite with inspector open (no crash, selected cue kept or cleared)" : "FAIL  32 selection points at a removed block") }
         a { [unowned self] in self.say("DONE failures=\(self.failures)") }
         next()
     }

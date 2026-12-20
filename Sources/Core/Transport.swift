@@ -92,6 +92,34 @@ final class Transport {
         return finishPendingTransition() + start(ref, resumeAt: offset)
     }
 
+    /// Backup background: put `ref` on air without moving NEXT, the active tab, the music or the loop memory.
+    func fireOverlay(_ ref: CueRef, now: TimeInterval) -> [PlayerCommand] {
+        guard ref != live, let b = show.block(ref) else { return [] }
+        lastAction = now
+        var cmds = finishPendingTransition()
+        if let l = live, let lb = show.block(l), lb.settings.playMode == .loop, b.settings.playMode != .loop { cmds.append(.pauseLoop(cue: l)) }
+        live = ref; liveItemIndex = 0
+        isTransitioning = true
+        cmds.append(.play(cue: ref, itemIndex: 0, transition: .crossfade, seconds: 0.3, resumeAt: nil))
+        return cmds
+    }
+
+    /// Leave the backup background: back to `ref` at the image / position it was on; NEXT stays what it was.
+    func returnFromOverlay(to ref: CueRef, itemIndex: Int, position: Double?, now: TimeInterval) -> [PlayerCommand] {
+        guard show.block(ref) != nil else { return [] }
+        lastAction = now
+        let keepNext = next, keepTab = activeTab
+        var cmds = finishPendingTransition() + start(ref, resumeAt: position)
+        next = keepNext; activeTab = keepTab
+        liveItemIndex = itemIndex
+        isTransitioning = true
+        cmds = cmds.map { c in
+            if case let .play(cue, _, _, _, r) = c, cue == ref { return .play(cue: cue, itemIndex: itemIndex, transition: .crossfade, seconds: 0.3, resumeAt: r) }
+            return c
+        }
+        return cmds
+    }
+
     func back(now: TimeInterval) -> [PlayerCommand] {
         guard let l = live, let b = show.block(l), b.settings.playMode == .hold, liveItemIndex > 0, accept(now) else { return [] }
         let cmds = finishPendingTransition()

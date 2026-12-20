@@ -173,7 +173,7 @@ final class PlayerEngine {
             parked = nil
             slot = p
             if let r = resumeAt { slot.player?.seek(to: CMTime(seconds: r, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
-        } else if let p = preloaded, p.cue == cue, resumeAt == nil {
+        } else if let p = preloaded, p.cue == cue, resumeAt == nil, itemIndex == 0 {
             Trace.log("play: use preloaded")
             preloaded = nil
             slot = p
@@ -516,8 +516,9 @@ final class PlayerEngine {
         }
         // Audio ramps (AVPlayer volume is not animatable).
         let start = CACurrentMediaTime()
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [unowned self] _ in
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
+                guard let self else { return }
                 let t = CACurrentMediaTime() - start
                 let pOut = Float(min(1, t / outDur))
                 let pIn = Float(max(0, min(1, (t - inDelay) / inDur)))
@@ -580,6 +581,8 @@ final class PlayerEngine {
     }
 
     func stopAll() {
+        pendingFinish?()                       // end a running crossfade (tears the fading slot down)
+        fadeTimer?.invalidate(); fadeTimer = nil; pendingFinish = nil
         allSlots.forEach { $0.tearDown() }
         waitingOutgoing?.tearDown(); waitingSlot = nil; waitingOutgoing = nil
         current = nil; parked = nil; preloaded = nil; outgoing = []

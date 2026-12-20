@@ -37,6 +37,17 @@ func plays(_ cmds: [PlayerCommand]) -> [(CueRef, Int, Double?)] {
 }
 
 func transportTests() {
+    suite("backup_overlay_keeps_next") {
+        let f = makeFixture(); let t = Transport(show: f.show)
+        _ = t.fire(f.c5, now: 0); t.transitionFinished()
+        let nextBefore = t.next
+        let on = plays(t.fireOverlay(f.c7, now: 1))
+        check(on.count == 1 && t.live == f.c7, "backup goes on air")
+        check(t.next == nextBefore, "NEXT unchanged while backup is on")
+        let back = plays(t.returnFromOverlay(to: f.c5, itemIndex: 0, position: 3.5, now: 2))
+        check(back.count == 1 && back[0].0 == f.c5 && back[0].2 == 3.5, "returns to the cue where it was")
+        check(t.next == nextBefore, "NEXT still the same after returning")
+    }
     suite("fire_cell") {
         let f = makeFixture(); let t = Transport(show: f.show)
         let p = plays(t.fireCell(f.G, cell: 1, now: 0))

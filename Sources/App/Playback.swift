@@ -102,6 +102,7 @@ final class Playback {
 
     /// What was on air before the backup background was pressed (pressing again goes back to it).
     private(set) var beforeEmergency: CueRef?
+    private var beforeEmergencyAt: (item: Int, position: Double?) = (0, nil)
 
     var emergencyOn: Bool {
         guard let ref = model?.show.emergencyCue, model?.show.block(ref) != nil else { return transport.logo }
@@ -111,19 +112,15 @@ final class Playback {
     /// Toggle: first press → backup background (or logo if none is set); second press → back to what was playing.
     func emergencyBackground() {
         guard let ref = model?.show.emergencyCue, model?.show.block(ref) != nil else { toggleLogo(); return }
-        func quick(_ cmds: [PlayerCommand]) -> [PlayerCommand] {
-            cmds.map { c in
-                if case let .play(cue, i, _, _, r) = c { return .play(cue: cue, itemIndex: i, transition: .crossfade, seconds: 0.3, resumeAt: r) }
-                return c
-            }
-        }
         if transport.live == ref {
             guard let back = beforeEmergency, model?.show.block(back) != nil else { return }
             beforeEmergency = nil
-            execute(quick(transport.fire(back, now: now, force: true)))
+            execute(transport.returnFromOverlay(to: back, itemIndex: beforeEmergencyAt.item, position: beforeEmergencyAt.position, now: now))
         } else {
             beforeEmergency = transport.live
-            execute(quick(transport.fire(ref, now: now, force: true)))
+            let isVideo = transport.live.flatMap { model?.show.block($0) }.map { b in model?.show.kinds(of: b).contains(.video) ?? false } ?? false
+            beforeEmergencyAt = (transport.liveItemIndex, isVideo ? position : nil)
+            execute(transport.fireOverlay(ref, now: now))
         }
         tick += 1
     }

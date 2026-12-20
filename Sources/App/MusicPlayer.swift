@@ -17,6 +17,7 @@ final class MusicPlayer {
     @ObservationIgnored private var index = 0
     @ObservationIgnored private var gain: Float = 1
     @ObservationIgnored private var ramps: [ObjectIdentifier: Timer] = [:]
+    @ObservationIgnored private var rampEnds: [ObjectIdentifier: CFTimeInterval] = [:]
     @ObservationIgnored private var endObserver: NSObjectProtocol?
 
     var deviceUID: String? { didSet { player?.audioOutputDeviceUniqueID = deviceUID; fadingOut.forEach { $0.audioOutputDeviceUniqueID = deviceUID } } }
@@ -71,7 +72,8 @@ final class MusicPlayer {
             ramp(p, to: 0, over: 1.5) { p.pause() }
         } else {
             isPlaying = true
-            p.play()
+            if p.items().isEmpty { load(from: 0) }        // a finished "once" lane: start it again
+            player?.play()
             ramp(p, to: gain, over: 1.5)
         }
     }
@@ -92,7 +94,11 @@ final class MusicPlayer {
 
     func setGain(_ g: Double, ramp seconds: Double) {
         gain = Float(g)
-        if let p = player, isPlaying { ramp(p, to: gain, over: seconds) }
+        // don't cut a running fade-in short (e.g. 2 s lane start followed by a gain refresh)
+        if let p = player, isPlaying {
+            let left = (rampEnds[ObjectIdentifier(p)] ?? 0) - CACurrentMediaTime()
+            ramp(p, to: gain, over: max(seconds, left))
+        }
     }
 
     /// Volume ramps always start from the current level.
@@ -102,6 +108,7 @@ final class MusicPlayer {
         let from = p.volume
         guard seconds > 0 else { p.volume = target; done?(); return }
         let start = CACurrentMediaTime()
+        rampEnds[key] = start + seconds
         ramps[key] = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] t in
             MainActor.assumeIsolated {
                 let k = Float(min(1, (CACurrentMediaTime() - start) / seconds))

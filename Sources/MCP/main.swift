@@ -46,11 +46,11 @@ func mediaList(_ show: Show) -> [[String: Any]] {
 // MARK: tools
 
 let scriptSchemaHelp = """
-script = {"tabs":[{"name":"Lễ chính","sections":[{"name":"Đón khách",
+script = {"tabs":[{"name":"Main show","sections":[{"name":"Welcome",
   "cues":[{"media":["clip1","clip2"],"mode":"loop"},
           {"media":[{"name":"clip5","volume":0.6,"muted":false}],"mode":"once","endAction":"next","transition":"crossfade","transitionSeconds":1,"music":"lower"},
           {"media":["slide1","slide2"],"mode":"hold"}],
-  "music":{"tracks":["nhac-nen"],"mode":"loop","volume":0.5,"muted":false,"autoStart":true,"stopOnEnter":false}}]}]}
+  "music":{"tracks":["lounge-music"],"mode":"loop","volume":0.5,"muted":false,"autoStart":true,"stopOnEnter":false}}]}]}
 Rules: a cue is one media (single) or several (a group that plays in sequence; loop groups loop seamlessly). A cue is all videos or all images; audio files only go in a section's "music".
 mode: loop | once | hold (hold = images only, operator steps with GO — use for Q&A / quiz / slides). Defaults: single video once, images/groups loop.
 endAction (when a once-cue ends): next | returnToLoop | holdLastFrame (default) | black | logo.
@@ -95,7 +95,7 @@ let tools: [[String: Any]] = [
      "inputSchema": ["type": "object", "properties": [
         "show": ["type": "string"], "names": ["type": "array", "items": ["type": "string"]]], "required": ["show", "names"]]],
     ["name": "rename_media",
-     "description": "Give media short, readable names (shown on every cell for the operator), e.g. {\"gift-of-music-tiet-muc_03-hai-lam\": \"TM 03 · Hải Lâm\"}. The script keeps working (cues point to media by id).",
+     "description": "Give media short, readable names (shown on every cell for the operator), e.g. {\"concert-act_03-anna-piano\": \"03 · Anna\"}. The script keeps working (cues point to media by id).",
      "inputSchema": ["type": "object", "properties": [
         "show": ["type": "string"], "renames": ["type": "object", "description": "old name → new name"]], "required": ["show", "renames"]]],
     ["name": "check_show",
