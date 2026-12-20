@@ -3,4 +3,5 @@ func runAllSuites() {
     run("store", storeTests)
     run("transport", transportTests)
     run("gain", gainPreflightTests)
+    run("importer", importerTests)
 }
