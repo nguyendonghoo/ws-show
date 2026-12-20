@@ -194,7 +194,7 @@ func lint(_ show: Show, _ store: ShowStore) -> [String] {
             if s.blocks.isEmpty && s.music == nil { p.append("\(t.name) › \(s.name): empty section") }
             for b in s.blocks { b.cells.forEach { used.insert($0.media) } }
             s.music?.tracks.forEach { used.insert($0) }
-            if let lane = s.music, lane.tracks.isEmpty { p.append("\(t.name) › \(s.name): music has no tracks") }
+            if let lane = s.music, lane.tracks.isEmpty, !lane.stopOnEnter { p.append("\(t.name) › \(s.name): music has no tracks") }
             let isLastSection = si == t.sections.count - 1
             if isLastSection, let last = s.blocks.last, last.settings.playMode == .once, last.settings.endAction == .next {
                 p.append("\(t.name) › \(s.name): last cue ends with \"next\" but nothing follows")

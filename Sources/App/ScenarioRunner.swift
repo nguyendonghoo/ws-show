@@ -78,6 +78,13 @@ final class ScenarioRunner {
         a { [unowned self] in self.say("  section 1"); self.pb.jumpToSection(0) }; c("24 Play section 1", live: G)
         click(c3); w(1.2); go(); c("25 GO while c3 plays → next (Quiz)", live: H, playing: false)
         click(c5); w(0.42); go(); w(0.42); go(); c("26 click c5, then GO, GO each 0.42s")
+        a { [unowned self] in self.say("  Backup bg (none set → logo)"); self.pb.emergencyBackground() }
+        a { [unowned self] in if !self.pb.transport.logo || !self.pb.emergencyOn { self.failures += 1; self.say("FAIL  27a no backup set: logo should come on") } }
+        a { [unowned self] in self.pb.emergencyBackground() }
+        a { [unowned self] in if self.pb.transport.logo { self.failures += 1; self.say("FAIL  27b second press should turn logo off") } }
+        a { [unowned self] in self.model.commit { $0.emergencyCue = img } }
+        click(c3); w(1.2); a { [unowned self] in self.say("  Backup bg"); self.pb.emergencyBackground() }; c("27 Backup bg on", live: img, playing: false)
+        a { [unowned self] in self.say("  Backup bg again"); self.pb.emergencyBackground() }; c("28 Backup bg pressed again → back to c3", live: c3)
         a { [unowned self] in self.say("DONE failures=\(self.failures)") }
         next()
     }

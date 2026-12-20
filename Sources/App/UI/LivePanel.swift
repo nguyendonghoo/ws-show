@@ -124,7 +124,7 @@ struct EmergencyBox: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                 EmergencyButton(title: L("Blackout", "Màn đen"), key: "B", icon: "rectangle.fill", on: pb.transport.blackout) { pb.toggleBlackout() }
                 EmergencyButton(title: L("Logo", "Logo"), key: "L", icon: "seal.fill", on: pb.transport.logo) { pb.toggleLogo() }
-                EmergencyButton(title: L("Backup bg", "Nền dự phòng"), key: nil, icon: "photo.on.rectangle", on: pb.transport.live != nil && pb.transport.live == pb.model?.show.emergencyCue) { pb.emergencyBackground() }
+                EmergencyButton(title: L("Backup bg", "Nền dự phòng"), key: nil, icon: "photo.on.rectangle", on: pb.emergencyOn) { pb.emergencyBackground() }
                 EmergencyButton(title: pb.allMuted ? L("Unmute", "Mở tiếng") : L("Mute all", "Tắt hết tiếng"), key: L("hold M", "giữ M"), icon: "speaker.slash.fill", on: pb.allMuted) { pb.toggleMuteAll() }
                 EmergencyButton(title: L("Stop music", "Dừng nhạc"), key: nil, icon: "music.note", on: false) { pb.stopMusicNow() }
                 EmergencyButton(title: pb.videoPaused ? L("Continue", "Tiếp tục") : L("Freeze", "Dừng hình"), key: nil, icon: pb.videoPaused ? "play.fill" : "pause.fill", on: pb.videoPaused) { pb.togglePauseVideo() }
