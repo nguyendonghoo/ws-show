@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import QuartzCore
+import VideoToolbox
 
 /// One piece of content on screen: a video player or an image stack, mirrored into output + preview.
 @MainActor
@@ -11,7 +12,9 @@ final class Slot {
     var player: AVPlayer?
     var looper: AVPlayerLooper?
     var outPlayerLayer: AVPlayerLayer?
-    var prevPlayerLayer: AVPlayerLayer?
+    var prevPlayerLayer: AVPlayerLayer?          // unused: a 2nd AVPlayerLayer goes black when the output is on another display
+    var prevVideo: CALayer?                        // console preview, fed by frameOutputs (works whatever display the output is on)
+    var frameOutputs: [ObjectIdentifier: AVPlayerItemVideoOutput] = [:]
     var imageIndex = 0
     var imageTimer: Timer?
     var observers: [NSObjectProtocol] = []
@@ -115,6 +118,7 @@ final class PlayerEngine {
     init(store: ShowStore, show: Show) {
         self.store = store
         self.show = show
+        defer { startPreview() }
         for (root, content, black, logo) in [(outputRoot, outContent, outBlack, outLogo as CALayer), (previewRoot, prevContent, prevBlack, prevLogo as CALayer)] {
             root.backgroundColor = NSColor.black.cgColor
             for l in [content, black, logo] {
@@ -228,15 +232,32 @@ final class PlayerEngine {
         player.volume = 0
         slot.player = player
         if let r = resumeAt { player.seek(to: CMTime(seconds: r, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
-        let ol = AVPlayerLayer(player: player), pl = AVPlayerLayer(player: player)
-        for (container, l) in [(slot.out, ol), (slot.prev, pl)] {
+        // Preview frames: small BGRA copies pulled ~12×/s (see previewTick).
+        let natural = Self.videoSize(of: item)
+        let pw: CGFloat = 640, ph = (pw * natural.height / max(natural.width, 1)).rounded()
+        let attrs: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                                    kCVPixelBufferWidthKey as String: Int(pw), kCVPixelBufferHeightKey as String: Int(max(ph, 2))]
+        for it in slot.looper?.loopingPlayerItems ?? [item] {
+            let o = AVPlayerItemVideoOutput(pixelBufferAttributes: attrs)
+            it.add(o)
+            slot.frameOutputs[ObjectIdentifier(it)] = o
+        }
+        let pv = CALayer()
+        pv.contentsGravity = .resizeAspect
+        pv.frame = slot.prev.bounds
+        pv.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        pv.backgroundColor = NSColor.black.cgColor
+        slot.prev.addSublayer(pv)
+        slot.prevVideo = pv
+        let ol = AVPlayerLayer(player: player)
+        for (container, l) in [(slot.out, ol)] {
             l.videoGravity = .resizeAspect
             l.frame = container.bounds
             l.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             l.backgroundColor = NSColor.black.cgColor
             container.addSublayer(l)
         }
-        slot.outPlayerLayer = ol; slot.prevPlayerLayer = pl
+        slot.outPlayerLayer = ol
         slot.timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self, weak slot] t in
             MainActor.assumeIsolated {
                 guard let self, let slot, slot === self.current else { return }
@@ -298,6 +319,41 @@ final class PlayerEngine {
         item.audioMix = mix
         return (item, starts, aTrack.trackID)
     }
+
+    static func videoSize(of item: AVPlayerItem) -> CGSize {
+        if let vc = item.videoComposition { return vc.renderSize }
+        guard let t = item.asset.tracks(withMediaType: .video).first else { return CGSize(width: 16, height: 9) }
+        let s = t.naturalSize.applying(t.preferredTransform)
+        return CGSize(width: abs(s.width), height: abs(s.height))
+    }
+
+    // MARK: console preview
+
+    private var previewTimer: Timer?
+
+    func startPreview() {
+        previewTimer?.invalidate()
+        previewTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 12, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.previewTick() }
+        }
+    }
+
+    private func previewTick() {
+        let host = CACurrentMediaTime()
+        for s in [current].compactMap({ $0 }) + outgoing {
+            guard let item = s.player?.currentItem, let o = s.frameOutputs[ObjectIdentifier(item)], let layer = s.prevVideo else { continue }
+            let t = o.itemTime(forHostTime: host)
+            guard (o.hasNewPixelBuffer(forItemTime: t) || layer.contents == nil),
+                  let pb = o.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) else { continue }
+            var cg: CGImage?
+            VTCreateCGImageFromCVPixelBuffer(pb, options: nil, imageOut: &cg)
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            layer.contents = cg
+            CATransaction.commit()
+        }
+    }
+
+    var debugPreviewHasFrame: Bool { current?.prevVideo.map { $0.contents != nil } ?? true }
 
     /// Per-cell volumes for a group, as an audio mix over its segments.
     static func audioMix(trackID: CMPersistentTrackID, starts: [CMTime], cells: [Cell]) -> AVAudioMix {

@@ -117,6 +117,16 @@ final class ScenarioRunner {
             }
             self.pb.videoDeviceUID = before
         }
+        // script rewritten on disk (MCP replace → new block ids) while a block is selected in the inspector
+        a { [unowned self] in self.model.mode = .edit; self.model.selectedBlock = G }
+        w(0.8)
+        a { [unowned self] in
+            guard let store = self.model.store, let fresh = try? applyScript(scriptSpec(from: self.model.show), to: self.model.show, replace: true) else { return }
+            try? store.save(fresh)
+            self.model.reloadIfChangedOnDisk()
+        }
+        w(1.5)
+        a { [unowned self] in self.say(self.model.selectedBlock == nil ? "PASS  32 external rewrite with inspector open (no crash, selection cleared)" : "FAIL  32 selection still points at a removed block") }
         a { [unowned self] in self.say("DONE failures=\(self.failures)") }
         next()
     }
@@ -153,6 +163,7 @@ final class ScenarioRunner {
                 if p.rate == 0 || abs(t2 - t1) < 0.1 { errs.append("FROZEN rate=\(p.rate) tcs=\(p.timeControlStatus.rawValue) t \(String(format: "%.2f", t1))→\(String(format: "%.2f", t2))") }
             }
         } else if t.live != nil { errs.append("no current slot") }
+        if playing, !e.debugPreviewHasFrame { errs.append("console preview has no picture") }
         if e.debugPlayingPlayers > 1 { errs.append("\(e.debugPlayingPlayers) players running") }
         if e.debugAudiblePlayers > 1 { errs.append("\(e.debugAudiblePlayers) players audible") }
         if let c = cell, let l = t.live {

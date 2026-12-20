@@ -69,7 +69,9 @@ final class AppModel {
         self.show = show
         viewTab = show.tabs.first?.id
         selection = []; selectedBlock = nil; thumbCache = [:]
-        UserDefaults.standard.set(store.folder.path, forKey: "lastShowPath")
+        if ProcessInfo.processInfo.environment["WSSHOW_SHOW"] == nil {     // test runs must not replace the operator's last show
+            UserDefaults.standard.set(store.folder.path, forKey: "lastShowPath")
+        }
         resumeOffer = store.loadLive()
         seenMTime = showMTime()
         startWatching()
@@ -131,6 +133,8 @@ final class AppModel {
         guard let store, let m = showMTime(), m != seenMTime else { return }
         seenMTime = m
         guard let s = try? store.load(), s != show else { return }
+        // Drop references to blocks that no longer exist BEFORE swapping the show, so no view reads a dangling id.
+        if let b = selectedBlock, s.block(b) == nil { selectedBlock = nil }
         show = s
         thumbCache = [:]
         selection = []

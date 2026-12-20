@@ -88,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let d = NSApp.delegate as? AppDelegate, let pb = d.model.playback, let cur = pb.engine.current {
             lines.append("live=\(pb.liveTitle) next=\(pb.nextTitle) blackout=\(pb.transport.blackout) music=\(pb.music.nowPlaying ?? "-") playing=\(pb.music.isPlaying)")
             if let p = cur.player { lines.append("tcs=\(p.timeControlStatus.rawValue) reason=\(p.reasonForWaitingToPlay?.rawValue ?? "-") item=\(p.currentItem?.status.rawValue ?? -1) err=\(p.currentItem?.error?.localizedDescription ?? "-") alive=\(Slot.alive.count) layers=\(pb.engine.debugLayersOnScreen) fading=\(pb.engine.debugFading) waiting=\(pb.engine.debugWaiting) transport.trans=\(pb.transport.isTransitioning)") }
+            let pr = pb.engine.previewRoot
+            lines.append("preview root=\(pr.bounds.size) super=\(pr.superlayer != nil) inWindow=\(pr.superlayer?.delegate != nil) slot.prev=\(cur.prev.frame.size) op=\(cur.prev.opacity) inTree=\(cur.prev.superlayer != nil) previewFrame=\(pb.engine.debugPreviewHasFrame) outPL ready=\(cur.outPlayerLayer?.isReadyForDisplay ?? false)")
             lines.append("player rate=\(cur.player?.rate ?? -1) ready=\(cur.outPlayerLayer?.isReadyForDisplay ?? false) opacity=\(cur.out.opacity) vol=\(cur.player?.volume ?? -1) t=\(cur.player?.currentTime().seconds ?? -1)")
         }
         if let d = NSApp.delegate as? AppDelegate {

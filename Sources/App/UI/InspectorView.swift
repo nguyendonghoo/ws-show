@@ -69,7 +69,8 @@ struct InspectorView: View {
     }
 
     private func bind<T>(_ kp: WritableKeyPath<CueSettings, T>) -> Binding<T> {
-        Binding(get: { model.show.block(ref)!.settings[keyPath: kp] },
+        // The block can vanish under the view (script rewritten on disk / by an agent): fall back instead of crashing.
+        Binding(get: { (model.show.block(ref)?.settings ?? CueSettings(playMode: .once))[keyPath: kp] },
                 set: { v in model.updateBlock(ref) { $0.settings[keyPath: kp] = v } })
     }
 
