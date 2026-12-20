@@ -26,7 +26,7 @@ struct LivePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("ĐANG CHIẾU").font(Theme.body(12, weight: .heavy)).foregroundStyle(Theme.muted)
+                Text(L("ON AIR", "ĐANG CHIẾU")).font(Theme.body(12, weight: .heavy)).foregroundStyle(Theme.muted)
                 Spacer()
                 if let pb = model.playback {
                     OutputBadge(pb: pb)
@@ -58,11 +58,11 @@ struct OutputBadge: View {
                 Button(s.localizedName) { pb.output.choose(screen: s) }
             }
             Divider()
-            Toggle("Màn chiếu dạng cửa sổ (thử trên 1 màn)", isOn: Binding(get: { pb.output.forceWindowed }, set: { pb.output.forceWindowed = $0 }))
+            Toggle(L("Windowed output (one-screen rehearsal)", "Màn chiếu dạng cửa sổ (thử trên 1 màn)"), isOn: Binding(get: { pb.output.forceWindowed }, set: { pb.output.forceWindowed = $0 }))
         } label: {
             HStack(spacing: 6) {
                 Circle().fill(pb.outputName != nil ? Theme.green : Theme.yellow).frame(width: 8, height: 8)
-                Text(pb.outputName.map { "Màn ra: \($0)" } ?? (pb.outputWindowed ? "Màn ra: cửa sổ thử" : "Chưa có màn chiếu"))
+                Text(pb.outputName.map { L("Output: ", "Màn ra: ") + $0 } ?? (pb.outputWindowed ? L("Output: test window", "Màn ra: cửa sổ thử") : L("No output display", "Chưa có màn chiếu")))
                     .font(Theme.body(12, weight: .semibold))
             }
         }
@@ -81,7 +81,7 @@ struct LiveControls: View {
                 if pb.duration > 0 { Text("\(mmss(pb.position)) / \(mmss(pb.duration))").font(Theme.body(12)).monospacedDigit().foregroundStyle(Theme.muted) }
             }
             HStack(spacing: 6) {
-                Text("KẾ TIẾP").font(Theme.body(11, weight: .heavy)).foregroundStyle(.white)
+                Text(L("NEXT", "KẾ TIẾP")).font(Theme.body(11, weight: .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Theme.blue))
                 Text(pb.nextTitle).font(Theme.body(13)).lineLimit(1)
             }
@@ -90,18 +90,19 @@ struct LiveControls: View {
                     Text("GO").font(Theme.display(30, weight: .heavy))
                     Text("Space").font(Theme.body(12)).opacity(0.7)
                     Spacer()
-                    if let r = pb.remaining { Text("còn \(mmss(r))").font(Theme.body(15, weight: .bold)).monospacedDigit() }
+                    if let r = pb.remaining { Text(L("left ", "còn ") + mmss(r)).font(Theme.body(15, weight: .bold)).monospacedDigit() }
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 18).frame(height: 64)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 64, maxHeight: 64)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.blue))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
             HStack(spacing: 6) {
-                Button("◀ Lùi") { pb.back() }.buttonStyle(PillButton())
+                Button(L("◀ Back", "◀ Lùi")) { pb.back() }.buttonStyle(PillButton())
                 Spacer()
-                Button("▲") { pb.moveNext(-1) }.buttonStyle(PillButton()).help("Dời KẾ TIẾP lên (↑)")
-                Button("▼") { pb.moveNext(1) }.buttonStyle(PillButton()).help("Dời KẾ TIẾP xuống (↓)")
+                Button("▲") { pb.moveNext(-1) }.buttonStyle(PillButton()).help(L("Move NEXT up (↑)", "Dời KẾ TIẾP lên (↑)"))
+                Button("▼") { pb.moveNext(1) }.buttonStyle(PillButton()).help(L("Move NEXT down (↓)", "Dời KẾ TIẾP xuống (↓)"))
             }
         }
     }
@@ -112,14 +113,14 @@ struct EmergencyBox: View {
     var body: some View {
         let _ = pb.tick
         VStack(alignment: .leading, spacing: 8) {
-            Text("KHẨN CẤP").font(Theme.body(11, weight: .heavy)).foregroundStyle(Theme.coral)
+            Text(L("EMERGENCY", "KHẨN CẤP")).font(Theme.body(11, weight: .heavy)).foregroundStyle(Theme.coral)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                EmergencyButton(title: "Màn đen", key: "B", icon: "rectangle.fill", on: pb.transport.blackout) { pb.toggleBlackout() }
-                EmergencyButton(title: "Logo", key: "L", icon: "seal.fill", on: pb.transport.logo) { pb.toggleLogo() }
-                EmergencyButton(title: "Nền dự phòng", key: nil, icon: "photo.on.rectangle", on: pb.transport.live != nil && pb.transport.live == pb.model?.show.emergencyCue) { pb.emergencyBackground() }
-                EmergencyButton(title: pb.allMuted ? "Mở tiếng" : "Tắt hết tiếng", key: "giữ M", icon: "speaker.slash.fill", on: pb.allMuted) { pb.toggleMuteAll() }
-                EmergencyButton(title: "Dừng nhạc", key: nil, icon: "music.note", on: false) { pb.stopMusicNow() }
-                EmergencyButton(title: pb.videoPaused ? "Tiếp tục" : "Dừng hình", key: nil, icon: pb.videoPaused ? "play.fill" : "pause.fill", on: pb.videoPaused) { pb.togglePauseVideo() }
+                EmergencyButton(title: L("Blackout", "Màn đen"), key: "B", icon: "rectangle.fill", on: pb.transport.blackout) { pb.toggleBlackout() }
+                EmergencyButton(title: L("Logo", "Logo"), key: "L", icon: "seal.fill", on: pb.transport.logo) { pb.toggleLogo() }
+                EmergencyButton(title: L("Backup bg", "Nền dự phòng"), key: nil, icon: "photo.on.rectangle", on: pb.transport.live != nil && pb.transport.live == pb.model?.show.emergencyCue) { pb.emergencyBackground() }
+                EmergencyButton(title: pb.allMuted ? L("Unmute", "Mở tiếng") : L("Mute all", "Tắt hết tiếng"), key: L("hold M", "giữ M"), icon: "speaker.slash.fill", on: pb.allMuted) { pb.toggleMuteAll() }
+                EmergencyButton(title: L("Stop music", "Dừng nhạc"), key: nil, icon: "music.note", on: false) { pb.stopMusicNow() }
+                EmergencyButton(title: pb.videoPaused ? L("Continue", "Tiếp tục") : L("Freeze", "Dừng hình"), key: nil, icon: pb.videoPaused ? "play.fill" : "pause.fill", on: pb.videoPaused) { pb.togglePauseVideo() }
             }
         }
         .padding(10)
@@ -143,6 +144,7 @@ struct EmergencyButton: View {
             .frame(maxWidth: .infinity, minHeight: 58)
             .foregroundStyle(.white)
             .background(RoundedRectangle(cornerRadius: 8).fill(on ? Theme.coral : Theme.panelHi))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
     }

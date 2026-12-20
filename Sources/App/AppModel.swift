@@ -17,6 +17,11 @@ final class AppModel {
     var renaming: UUID?                     // tab or section id being renamed
     @ObservationIgnored private var thumbCache: [UUID: NSImage] = [:]
     var playback: Playback?
+    var preflight: [PreflightIssue] = []
+    var preflightRunning = false
+    var showPreflight = false
+    var resumeOffer: LiveState?
+    @ObservationIgnored let guardian = SystemGuard()
     @ObservationIgnored var onShowChanged: (() -> Void)?
 
     var hasShow: Bool { store != nil }
@@ -25,23 +30,23 @@ final class AppModel {
 
     func newShow() {
         let panel = NSSavePanel()
-        panel.title = "Tạo show mới"
+        panel.title = L("New show", "Tạo show mới")
         panel.nameFieldStringValue = "Su kien moi"
-        panel.prompt = "Tạo"
+        panel.prompt = L("Create", "Tạo")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let store = try ShowStore.create(named: url.lastPathComponent.replacingOccurrences(of: ".wsshow", with: ""), in: url.deletingLastPathComponent())
             var s = Show(name: url.deletingPathExtension().lastPathComponent)
-            let sec = Section(id: UUID(), name: "Phần 1", collapsed: false, blocks: [], music: nil)
-            s.tabs = [ScriptTab(id: UUID(), name: "Kịch bản", sections: [sec])]
+            let sec = Section(id: UUID(), name: L("Section 1", "Phần 1"), collapsed: false, blocks: [], music: nil)
+            s.tabs = [ScriptTab(id: UUID(), name: L("Script", "Kịch bản"), sections: [sec])]
             try store.save(s)
             open(store: store, show: s)
-        } catch { errorMessage = "Không tạo được show: \(error.localizedDescription)" }
+        } catch { errorMessage = L("Could not create show: ", "Không tạo được show: ") + error.localizedDescription }
     }
 
     func openShowPanel() {
         let panel = NSOpenPanel()
-        panel.title = "Mở show"
+        panel.title = L("Open show", "Mở show")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.treatsFilePackagesAsDirectories = false
@@ -54,7 +59,7 @@ final class AppModel {
         do {
             try store.ensureDirs()
             open(store: store, show: try store.load())
-        } catch { errorMessage = "Không mở được show: \(url.lastPathComponent)" }
+        } catch { errorMessage = L("Could not open show: ", "Không mở được show: ") + url.lastPathComponent }
     }
 
     private func open(store: ShowStore, show: Show) {
@@ -63,7 +68,30 @@ final class AppModel {
         viewTab = show.tabs.first?.id
         selection = []; selectedBlock = nil; thumbCache = [:]
         UserDefaults.standard.set(store.folder.path, forKey: "lastShowPath")
+        resumeOffer = store.loadLive()
         onShowChanged?()
+        guardian.beginShowAssertions()
+        runPreflight(openSheetOnProblems: true)
+    }
+
+    func runPreflight(openSheetOnProblems: Bool = false) {
+        guard let store, let pb = playback else { return }
+        preflightRunning = true
+        Task { @MainActor in
+            let facts = await guardian.gatherFacts(show: show, store: store, pb: pb)
+            preflight = preflightIssues(facts, show: show, english: Localizer.shared.lang == .en)
+            preflightRunning = false
+            if openSheetOnProblems, preflight.contains(where: { $0.severity == .error }) { showPreflight = true }
+        }
+    }
+
+    var problemMedia: Set<UUID> { Set(preflight.filter { $0.severity == .error }.compactMap(\.itemID)) }
+
+    func acceptResume() {
+        guard let r = resumeOffer, let pb = playback else { return }
+        resumeOffer = nil
+        pb.execute([.play(cue: r.cue, itemIndex: r.itemIndex, transition: .crossfade, seconds: 1, resumeAt: r.position > 0 ? r.position : nil)])
+        pb.resumeTransport(r)
     }
 
     func reopenLast() {
@@ -75,7 +103,7 @@ final class AppModel {
     /// Persist after every mutation.
     func commit(_ change: (inout Show) -> Void) {
         change(&show)
-        do { try store?.save(show) } catch { errorMessage = "Lỗi lưu show: \(error.localizedDescription)" }
+        do { try store?.save(show) } catch { errorMessage = L("Save failed: ", "Lỗi lưu show: ") + error.localizedDescription }
         onShowChanged?()
     }
 
@@ -116,13 +144,13 @@ final class AppModel {
     // MARK: tabs & sections
 
     func addTab() {
-        let t = ScriptTab(id: UUID(), name: "Tab \(show.tabs.count + 1)", sections: [Section(id: UUID(), name: "Phần 1", collapsed: false, blocks: [], music: nil)])
+        let t = ScriptTab(id: UUID(), name: "Tab \(show.tabs.count + 1)", sections: [Section(id: UUID(), name: L("Section 1", "Phần 1"), collapsed: false, blocks: [], music: nil)])
         commit { $0.tabs.append(t) }
         viewTab = t.id; renaming = t.id
     }
     func renameTab(_ id: UUID, _ name: String) { commit { s in if let i = s.tabs.firstIndex(where: { $0.id == id }) { s.tabs[i].name = name } } }
     func deleteTab(_ id: UUID) {
-        guard show.tabs.count > 1 else { errorMessage = "Show phải có ít nhất 1 tab"; return }
+        guard show.tabs.count > 1 else { errorMessage = L("A show needs at least one tab", "Show phải có ít nhất 1 tab"); return }
         commit { $0.tabs.removeAll { $0.id == id } }
         if viewTab == id { viewTab = show.tabs.first?.id }
     }
@@ -134,7 +162,7 @@ final class AppModel {
     }
 
     func addSection(to tab: UUID) {
-        let sec = Section(id: UUID(), name: "Phần \((show.tab(tab)?.sections.count ?? 0) + 1)", collapsed: false, blocks: [], music: nil)
+        let sec = Section(id: UUID(), name: L("Section ", "Phần ") + "\((show.tab(tab)?.sections.count ?? 0) + 1)", collapsed: false, blocks: [], music: nil)
         commit { s in if let i = s.tabs.firstIndex(where: { $0.id == tab }) { s.tabs[i].sections.append(sec) } }
         renaming = sec.id
     }
@@ -168,7 +196,7 @@ final class AppModel {
             let sec = try group(cellIDs: Array(selection), in: show.tabs[t].sections[i], kindOf: kind)
             commit { $0.tabs[t].sections[i] = sec }
             selection = []
-        } catch let e as EditError { errorMessage = e.message } catch {}
+        } catch is EditError { errorMessage = L("Only group adjacent cells of one kind (all video or all images)", "Chỉ gom các ô liền nhau, cùng loại (toàn video hoặc toàn hình)") } catch {}
     }
 
     func ungroup(_ ref: CueRef) {
@@ -250,7 +278,7 @@ final class AppModel {
                     s.media += r.items
                     if let t = s.tabs.firstIndex(where: { $0.id == tabID }) { s.tabs[t].sections.append(r.section) }
                 }
-            } catch { errorMessage = "Không đọc được PDF: \(pdf.lastPathComponent)" }
+            } catch { errorMessage = L("Cannot read PDF: ", "Không đọc được PDF: ") + pdf.lastPathComponent }
         }
         guard !files.isEmpty else { return }
         Task { @MainActor in
@@ -262,16 +290,16 @@ final class AppModel {
                     addTracks(items.filter { $0.kind == .audio }.map(\.id), toLaneOf: section)
                 }
             } catch ImportError.notEnoughSpace(let need, let free) {
-                errorMessage = String(format: "Không đủ dung lượng: cần %.1f GB, còn %.1f GB. Thử \"Liên kết file gốc\".", need, free)
+                errorMessage = String(format: L("Not enough disk space: need %.1f GB, %.1f GB free. Try \"Link original files\".", "Không đủ dung lượng: cần %.1f GB, còn %.1f GB. Thử \"Liên kết file gốc\"."), need, free)
             } catch ImportError.unsupported(let name) {
-                errorMessage = "Định dạng không hỗ trợ: \(name) (dùng mp4/mov/m4v, jpg/png/heic, mp3/m4a/wav/aiff, pdf)"
-            } catch { errorMessage = "Lỗi nhập file: \(error.localizedDescription)" }
+                errorMessage = L("Unsupported format: ", "Định dạng không hỗ trợ: ") + name + " (mp4/mov/m4v, jpg/png/heic, mp3/m4a/wav/aiff, pdf)"
+            } catch { errorMessage = L("Import failed: ", "Lỗi nhập file: ") + error.localizedDescription }
         }
     }
 
     func importPanel(into section: UUID?, link: Bool) {
         let panel = NSOpenPanel()
-        panel.title = link ? "Liên kết file gốc (không chép)" : "Thêm file vào show"
+        panel.title = link ? L("Link original files (no copy)", "Liên kết file gốc (không chép)") : L("Add files to show", "Thêm file vào show")
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie, .image, .audio, .pdf]
         guard panel.runModal() == .OK else { return }

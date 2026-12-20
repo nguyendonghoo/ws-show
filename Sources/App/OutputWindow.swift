@@ -93,7 +93,7 @@ final class OutputWindowController {
         close()
         let w = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 960, height: 540), styleMask: [.titled, .resizable, .miniaturizable],
                          backing: .buffered, defer: false)
-        w.title = "Màn chiếu (thử)"
+        w.title = L("Output (test)", "Màn chiếu (thử)")
         w.backgroundColor = .black
         w.isReleasedWhenClosed = false
         w.contentAspectRatio = NSSize(width: 16, height: 9)

@@ -36,6 +36,12 @@ func gainPreflightTests() {
         let issues = preflightIssues(cleanFacts(), show: sampleShow())
         check(issues == [PreflightIssue(severity: .info, message: "Nhớ bật Không làm phiền (Focus) và tắt Hot Corners", itemID: nil)], "only focus reminder")
     }
+    suite("preflight_english") {
+        let s = sampleShow(); var f = cleanFacts(); f.missingItems = [s.media[0].id]
+        let m = preflightIssues(f, show: s, english: true).map(\.message)
+        check(m.contains("Missing file: clip1"), "english missing")
+        check(m.contains("Turn on Do Not Disturb (Focus) and turn off Hot Corners"), "english focus")
+    }
     suite("preflight_misc") {
         let s = sampleShow(); var f = cleanFacts()
         f.hasExternalDisplay = false; f.freeDiskGB = 3.2; f.lowPowerMode = true; f.onBattery = true; f.mirroring = true

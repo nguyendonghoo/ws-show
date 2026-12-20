@@ -14,7 +14,7 @@ struct ScriptPanel: View {
                             SectionView(tabID: tab.id, section: sec, index: i)
                         }
                         if model.mode == .edit {
-                            Button("+ Thêm phần") { model.addSection(to: tab.id) }.buttonStyle(PillButton())
+                            Button(L("+ Add section", "+ Thêm phần")) { model.addSection(to: tab.id) }.buttonStyle(PillButton())
                         }
                     }
                     .padding(.bottom, 40)
@@ -34,7 +34,7 @@ struct TabBar: View {
                     TabChip(tab: tab, selected: tab.id == model.currentTab?.id, hasLive: model.liveRef?.tab == tab.id)
                 }
                 if model.mode == .edit {
-                    Button { model.addTab() } label: { Image(systemName: "plus") }.buttonStyle(PillButton()).help("Thêm tab")
+                    Button { model.addTab() } label: { Image(systemName: "plus") }.buttonStyle(PillButton()).help(L("Add tab", "Thêm tab"))
                 }
             }
         }
@@ -52,7 +52,7 @@ struct TabChip: View {
         HStack(spacing: 6) {
             if hasLive { Circle().fill(Theme.orange).frame(width: 8, height: 8) }
             if model.renaming == tab.id {
-                TextField("Tên tab", text: $name, onCommit: { model.renameTab(tab.id, name); model.renaming = nil })
+                TextField(L("Tab name", "Tên tab"), text: $name, onCommit: { model.renameTab(tab.id, name); model.renaming = nil })
                     .textFieldStyle(.plain).frame(width: 140).onAppear { name = tab.name }
             } else {
                 Text(tab.name).font(Theme.display(15, weight: selected ? .bold : .medium))
@@ -66,11 +66,11 @@ struct TabChip: View {
         .onTapGesture { model.viewTab = tab.id; model.playback?.selectTab(tab.id) }
         .contextMenu {
             if model.mode == .edit {
-                Button("Đổi tên") { model.renaming = tab.id }
-                Button("Dời sang trái") { model.moveTab(tab.id, by: -1) }
-                Button("Dời sang phải") { model.moveTab(tab.id, by: 1) }
+                Button(L("Rename", "Đổi tên")) { model.renaming = tab.id }
+                Button(L("Move left", "Dời sang trái")) { model.moveTab(tab.id, by: -1) }
+                Button(L("Move right", "Dời sang phải")) { model.moveTab(tab.id, by: 1) }
                 Divider()
-                Button("Xoá tab", role: .destructive) { model.deleteTab(tab.id) }
+                Button(L("Delete tab", "Xoá tab"), role: .destructive) { model.deleteTab(tab.id) }
             }
         }
     }
@@ -92,7 +92,7 @@ struct SectionView: View {
                 }.buttonStyle(.plain).foregroundStyle(Theme.muted)
                 Text("\(index + 1)").font(Theme.display(13, weight: .heavy)).foregroundStyle(Theme.muted)
                 if model.renaming == section.id {
-                    TextField("Tên phần", text: $name, onCommit: { model.renameSection(section.id, name); model.renaming = nil })
+                    TextField(L("Section name", "Tên phần"), text: $name, onCommit: { model.renameSection(section.id, name); model.renaming = nil })
                         .textFieldStyle(.plain).font(Theme.display(18)).onAppear { name = section.name }
                 } else {
                     Text(section.name).font(Theme.display(18)).foregroundStyle(Theme.text)
@@ -100,22 +100,22 @@ struct SectionView: View {
                 }
                 if !section.blocks.isEmpty {
                     Button { model.playback?.fireSection(section, tab: tabID) } label: {
-                        Label("Chạy phần", systemImage: "play.fill").font(Theme.body(12, weight: .bold))
+                        Label(L("Play section", "Chạy phần"), systemImage: "play.fill").font(Theme.body(12, weight: .bold))
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(Theme.green.opacity(0.85)))
-                    }.buttonStyle(.plain).help("Chạy từ đầu phần này")
+                            .background(Capsule().fill(Theme.green.opacity(0.85))).contentShape(Capsule())
+                    }.buttonStyle(.plain).help(L("Play from the start of this section", "Chạy từ đầu phần này"))
                 }
                 Spacer()
                 if model.mode == .edit {
                     Menu {
-                        Button("Đổi tên") { model.renaming = section.id }
-                        Button(section.music == nil ? "Thêm dòng nhạc nền" : "Bỏ dòng nhạc nền") {
+                        Button(L("Rename", "Đổi tên")) { model.renaming = section.id }
+                        Button(section.music == nil ? L("Add music lane", "Thêm dòng nhạc nền") : L("Remove music lane", "Bỏ dòng nhạc nền")) {
                             model.setLane(section.id, section.music == nil ? MusicLane(tracks: []) : nil)
                         }
-                        Button("Dời lên") { model.moveSection(section.id, by: -1) }
-                        Button("Dời xuống") { model.moveSection(section.id, by: 1) }
+                        Button(L("Move up", "Dời lên")) { model.moveSection(section.id, by: -1) }
+                        Button(L("Move down", "Dời xuống")) { model.moveSection(section.id, by: 1) }
                         Divider()
-                        Button("Xoá phần", role: .destructive) { model.deleteSection(section.id) }
+                        Button(L("Delete section", "Xoá phần"), role: .destructive) { model.deleteSection(section.id) }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).frame(width: 28)
                 }
@@ -124,7 +124,7 @@ struct SectionView: View {
                 FlowLayout(spacing: 10) {
                     ForEach(section.blocks) { b in BlockView(ref: CueRef(tab: tabID, block: b.id), block: b) }
                     if section.blocks.isEmpty {
-                        Text(model.mode == .edit ? "Kéo video / hình / PDF vào đây" : "(trống)")
+                        Text(model.mode == .edit ? L("Drop video / images / PDF here", "Kéo video / hình / PDF vào đây") : L("(empty)", "(trống)"))
                             .font(Theme.body(13)).foregroundStyle(Theme.muted)
                             .frame(width: 260, height: 68)
                             .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [5])))
@@ -178,7 +178,7 @@ struct BlockView: View {
     var isSelected: Bool { model.selectedBlock == ref }
 
     var badge: String {
-        switch block.settings.playMode { case .loop: "LẶP"; case .once: "1 LẦN"; case .hold: "DỪNG" }
+        switch block.settings.playMode { case .loop: L("LOOP", "LẶP"); case .once: L("ONCE", "1 LẦN"); case .hold: L("HOLD", "DỪNG") }
     }
     var accent: Color { isLive ? Theme.orange : (isNext ? Theme.blue : (isSelected ? Theme.peach : Color.white.opacity(block.isGroup ? 0.35 : 0))) }
 
@@ -189,7 +189,7 @@ struct BlockView: View {
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(Capsule().fill(isLive ? Theme.orange : (isNext ? Theme.blue : Theme.panelHi)))
                 if isLive { Text("LIVE").font(Theme.body(10, weight: .heavy)).foregroundStyle(Theme.orange).fixedSize() }
-                else if isNext { Text("KẾ TIẾP").font(Theme.body(10, weight: .heavy)).foregroundStyle(Color.white).fixedSize() }
+                else if isNext { Text(L("NEXT", "KẾ TIẾP")).font(Theme.body(10, weight: .heavy)).foregroundStyle(Color.white).fixedSize() }
             }
             .fixedSize()
             .padding(.trailing, model.mode == .edit ? 36 : 0)
@@ -205,9 +205,9 @@ struct BlockView: View {
             if model.mode == .edit {
                 Button { model.fire(ref) } label: {
                     Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 30, height: 30).background(Circle().fill(Theme.green))
+                        .frame(width: 30, height: 30).background(Circle().fill(Theme.green)).contentShape(Circle())
                 }
-                .buttonStyle(.plain).help("Chạy thật lên màn chiếu").padding(6)
+                .buttonStyle(.plain).help(L("Play live on output", "Chạy thật lên màn chiếu")).padding(6)
             }
         }
         .background(RoundedRectangle(cornerRadius: Theme.radiusBlock).fill(Color(hex: 0x16181c)))
@@ -215,16 +215,16 @@ struct BlockView: View {
         .background(RoundedRectangle(cornerRadius: Theme.radiusBlock).fill(isLive ? Theme.orange : (isNext ? Theme.blue : .clear)).offset(x: 6, y: 6))
         .overlay(alignment: .bottomTrailing) {
             if model.show.emergencyCue == ref {
-                Text("DỰ PHÒNG").font(Theme.body(9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2)
+                Text(L("BACKUP", "DỰ PHÒNG")).font(Theme.body(9, weight: .heavy)).padding(.horizontal, 5).padding(.vertical, 2)
                     .background(Capsule().fill(Theme.coral)).padding(6)
             }
         }
         .contentShape(Rectangle())
         .contextMenu {
-            Button(model.show.emergencyCue == ref ? "Bỏ nền dự phòng" : "Đặt làm nền dự phòng") {
+            Button(model.show.emergencyCue == ref ? L("Unset backup background", "Bỏ nền dự phòng") : L("Set as backup background", "Đặt làm nền dự phòng")) {
                 model.setEmergency(model.show.emergencyCue == ref ? nil : ref)
             }
-            if model.mode == .edit && block.isGroup { Button("Tách cụm") { model.ungroup(ref) } }
+            if model.mode == .edit && block.isGroup { Button(L("Ungroup", "Tách cụm")) { model.ungroup(ref) } }
         }
         .onTapGesture {
             if model.mode == .live { model.fire(ref) } else { model.selectedBlock = ref }
@@ -264,15 +264,15 @@ struct CellView: View {
                         .foregroundStyle(.white)
                     }
                     .buttonStyle(.plain).padding(4)
-                    .help("Bấm: bật/tắt tiếng gốc · Chuột phải: chỉnh âm lượng")
-                    .contextMenu { Button("Chỉnh âm lượng…") { showVolume = true } }
+                    .help(L("Click: mute/unmute · Right-click: volume", "Bấm: bật/tắt tiếng gốc · Chuột phải: chỉnh âm lượng"))
+                    .contextMenu { Button(L("Volume…", "Chỉnh âm lượng…")) { showVolume = true } }
                     .popover(isPresented: $showVolume) { CellVolumePopover(cellID: cell.id) }
                 }
                 if liveIndex == index {
                     RoundedRectangle(cornerRadius: 8).stroke(Theme.orange, lineWidth: 3).frame(width: 120, height: 68)
                 }
             }
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? Theme.peach : .clear, lineWidth: 2))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(model.problemMedia.contains(cell.media) ? Theme.coral : (selected ? Theme.peach : .clear), lineWidth: 2))
             Text(item?.name ?? "?").font(Theme.body(11)).foregroundStyle(Theme.muted).lineLimit(1).frame(width: 120, alignment: .leading)
         }
         .contentShape(Rectangle())
@@ -294,7 +294,7 @@ struct CellVolumePopover: View {
     var body: some View {
         let c = model.cell(cellID)
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Tiếng gốc", isOn: Binding(get: { !(c?.muted ?? false) }, set: { model.setCellAudio(cellID, muted: !$0) }))
+            Toggle(L("Original sound", "Tiếng gốc"), isOn: Binding(get: { !(c?.muted ?? false) }, set: { model.setCellAudio(cellID, muted: !$0) }))
             HStack {
                 Slider(value: Binding(get: { c?.volume ?? 1 }, set: { model.setCellAudio(cellID, volume: $0) }), in: 0...1)
                 Text("\(Int(((c?.volume ?? 1) * 100).rounded()))%").monospacedDigit().frame(width: 44)
@@ -324,19 +324,19 @@ struct MusicLaneView: View {
                                 .background(Capsule().fill(Theme.panelHi))
                                 .contextMenu {
                                     if model.mode == .edit {
-                                        Button("Bỏ bài này") { model.updateLane(section.id) { $0.tracks.remove(at: i) } }
+                                        Button(L("Remove track", "Bỏ bài này")) { model.updateLane(section.id) { $0.tracks.remove(at: i) } }
                                     }
                                 }
                         }
                         if lane.tracks.isEmpty {
-                            Text(lane.stopOnEnter ? "Dừng nhạc khi vào phần này" : "Kéo file nhạc vào đây")
+                            Text(lane.stopOnEnter ? L("Stop music when entering this section", "Dừng nhạc khi vào phần này") : L("Drop music files here", "Kéo file nhạc vào đây"))
                                 .font(Theme.body(11)).foregroundStyle(Theme.muted)
                         }
                     }
                 }
                 Spacer(minLength: 0)
                 Picker("", selection: Binding(get: { lane.mode }, set: { v in model.updateLane(section.id) { $0.mode = v } })) {
-                    Text("1 lần").tag(LaneMode.once); Text("Lặp").tag(LaneMode.loop)
+                    Text(L("Once", "1 lần")).tag(LaneMode.once); Text(L("Loop", "Lặp")).tag(LaneMode.loop)
                 }.pickerStyle(.segmented).frame(width: 110).labelsHidden()
                 Button { model.updateLane(section.id) { $0.muted.toggle() } } label: {
                     Image(systemName: lane.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
@@ -344,11 +344,11 @@ struct MusicLaneView: View {
                 Slider(value: Binding(get: { lane.volume }, set: { v in model.updateLane(section.id) { $0.volume = v } }), in: 0...1).frame(width: 90)
                 Text("\(Int((lane.volume * 100).rounded()))%").font(Theme.body(11)).monospacedDigit().frame(width: 34)
                 Button { model.playback?.music.nextTrack() } label: { Image(systemName: "forward.end.fill") }.buttonStyle(.plain)
-                Toggle("Tự phát", isOn: Binding(get: { lane.autoStart }, set: { v in model.updateLane(section.id) { $0.autoStart = v } }))
+                Toggle(L("Auto", "Tự phát"), isOn: Binding(get: { lane.autoStart }, set: { v in model.updateLane(section.id) { $0.autoStart = v } }))
                     .toggleStyle(.switch).controlSize(.mini).font(Theme.body(11))
-                    .help("Tự phát khi vào phần")
+                    .help(L("Auto-play on section enter", "Tự phát khi vào phần"))
                 if model.mode == .edit {
-                    Menu { Toggle("Dừng nhạc khi vào phần", isOn: Binding(get: { lane.stopOnEnter }, set: { v in model.updateLane(section.id) { $0.stopOnEnter = v } })) }
+                    Menu { Toggle(L("Stop music on enter", "Dừng nhạc khi vào phần"), isOn: Binding(get: { lane.stopOnEnter }, set: { v in model.updateLane(section.id) { $0.stopOnEnter = v } })) }
                     label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).frame(width: 22)
                 }
             }
@@ -360,7 +360,7 @@ struct MusicLaneView: View {
                 handleDrop(providers, model: model, section: section.id, lane: true); return true
             }
         } else if model.mode == .edit {
-            Button("+ Nhạc nền") { model.setLane(section.id, MusicLane(tracks: [])) }
+            Button(L("+ Music", "+ Nhạc nền")) { model.setLane(section.id, MusicLane(tracks: [])) }
                 .buttonStyle(.plain).font(Theme.body(12, weight: .semibold)).foregroundStyle(Theme.yellow.opacity(0.8))
         }
     }

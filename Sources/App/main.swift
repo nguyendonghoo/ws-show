@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.playback?.showChanged()
         }
         keyboard = Keyboard(model: model)
+        NotificationCenter.default.addObserver(forName: .init("wsshow.langChanged"), object: nil, queue: .main) { [unowned self] _ in
+            MainActor.assumeIsolated { buildMenu() }
+        }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
@@ -86,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if model.mode == .live, !(keyboard?.confirm("Đang diễn — thoát thật?") ?? true) { return .terminateCancel }
+        if model.mode == .live, !(keyboard?.confirm(L("Show is live — really quit?", "Đang diễn — thoát thật?")) ?? true) { return .terminateCancel }
         model.playback?.shutdown()
         return .terminateNow
     }
@@ -95,26 +98,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Ẩn WS Show", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("Hide WS Show", "Ẩn WS Show"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Thoát WS Show", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Quit WS Show", "Thoát WS Show"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
         let fileItem = NSMenuItem(); main.addItem(fileItem)
         let file = NSMenu(title: "Show")
-        file.addItem(MenuAction.item("Tạo show mới…", "n") { [unowned self] in model.newShow() })
-        file.addItem(MenuAction.item("Mở show…", "o") { [unowned self] in model.openShowPanel() })
+        file.addItem(MenuAction.item(L("New Show…", "Tạo show mới…"), "n") { [unowned self] in model.newShow() })
+        file.addItem(MenuAction.item(L("Open Show…", "Mở show…"), "o") { [unowned self] in model.openShowPanel() })
         file.addItem(.separator())
-        file.addItem(withTitle: "Đóng cửa sổ", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        file.addItem(withTitle: L("Close Window", "Đóng cửa sổ"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = file
 
         let editItem = NSMenuItem(); main.addItem(editItem)
-        let edit = NSMenu(title: "Sửa")
-        edit.addItem(withTitle: "Hoàn tác", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Cắt", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Chép", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Dán", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Chọn tất cả", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let edit = NSMenu(title: L("Edit", "Sửa"))
+        edit.addItem(withTitle: L("Undo", "Hoàn tác"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Cut", "Cắt"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("Copy", "Chép"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Paste", "Dán"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Select All", "Chọn tất cả"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         NSApp.mainMenu = main
     }

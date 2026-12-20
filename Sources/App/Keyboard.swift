@@ -25,7 +25,7 @@ final class Keyboard {
         if mods.contains(.command) {
             let k = e.charactersIgnoringModifiers?.lowercased()
             if model.mode == .live, k == "q" || k == "w" || k == "h" {
-                if confirm("Đang diễn — thoát / ẩn thật?") { return e }
+                if confirm(L("Show is live — really quit / hide?", "Đang diễn — thoát / ẩn thật?")) { return e }
                 return nil
             }
             return e
@@ -57,8 +57,8 @@ final class Keyboard {
     func confirm(_ text: String) -> Bool {
         let a = NSAlert()
         a.messageText = text
-        a.addButton(withTitle: "Huỷ")
-        a.addButton(withTitle: "Thoát")
+        a.addButton(withTitle: L("Cancel", "Huỷ"))
+        a.addButton(withTitle: L("Quit", "Thoát"))
         return a.runModal() == .alertSecondButtonReturn
     }
 }

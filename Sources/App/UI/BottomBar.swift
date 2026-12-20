@@ -5,14 +5,14 @@ struct BottomBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("THƯ VIỆN").font(Theme.body(11, weight: .heavy)).foregroundStyle(Theme.muted)
+                Text(L("LIBRARY", "THƯ VIỆN")).font(Theme.body(11, weight: .heavy)).foregroundStyle(Theme.muted)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) { ForEach(model.show.media) { m in LibraryChip(item: m) } }
                 }
                 if model.mode == .edit {
-                    Menu("+ Thêm file/PDF") {
-                        Button("Thêm file (chép vào show)") { model.importPanel(into: nil, link: false) }
-                        Button("Liên kết file gốc (không chép)") { model.importPanel(into: nil, link: true) }
+                    Menu(L("+ Add file/PDF", "+ Thêm file/PDF")) {
+                        Button(L("Add files (copy into show)", "Thêm file (chép vào show)")) { model.importPanel(into: nil, link: false) }
+                        Button(L("Link original files (no copy)", "Liên kết file gốc (không chép)")) { model.importPanel(into: nil, link: true) }
                     }.menuStyle(.borderlessButton).fixedSize()
                 }
             }
@@ -34,7 +34,7 @@ struct AudioBar: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: "music.note").foregroundStyle(Theme.yellow)
-                Text("Nhạc nền").font(Theme.body(12, weight: .bold))
+                Text(L("Music", "Nhạc nền")).font(Theme.body(12, weight: .bold))
                 Slider(value: $pb.musicVolume, in: 0...1).frame(width: 110)
                 Text("\(Int((pb.musicVolume * 100).rounded()))%").font(Theme.body(11)).monospacedDigit().frame(width: 34)
                 Button { pb.music.playPause() } label: { Image(systemName: pb.music.isPlaying ? "pause.fill" : "play.fill") }.buttonStyle(.plain).help("N")
@@ -44,15 +44,15 @@ struct AudioBar: View {
             }
             Spacer()
             DevicePicker(label: "Video →", uid: $pb.videoDeviceUID, devices: pb.devices.outputs)
-            DevicePicker(label: "Nhạc →", uid: $pb.musicDeviceUID, devices: pb.devices.outputs)
-            Menu("Thử tiếng") {
-                Button("Đường video") { MusicPlayer.testTone(deviceUID: pb.videoDeviceUID) }
-                Button("Đường nhạc nền") { MusicPlayer.testTone(deviceUID: pb.musicDeviceUID) }
+            DevicePicker(label: L("Music →", "Nhạc →"), uid: $pb.musicDeviceUID, devices: pb.devices.outputs)
+            Menu(L("Test tone", "Thử tiếng")) {
+                Button(L("Video path", "Đường video")) { MusicPlayer.testTone(deviceUID: pb.videoDeviceUID) }
+                Button(L("Music path", "Đường nhạc nền")) { MusicPlayer.testTone(deviceUID: pb.musicDeviceUID) }
             }.menuStyle(.borderlessButton).fixedSize()
         }
         .overlay(alignment: .top) {
             if !pb.lostDevices.isEmpty {
-                Text("⚠︎ MẤT THIẾT BỊ ÂM THANH: \(pb.lostDevices.joined(separator: ", ")) — đã tắt tiếng đường này")
+                Text(L("⚠︎ AUDIO DEVICE LOST: ", "⚠︎ MẤT THIẾT BỊ ÂM THANH: ") + pb.lostDevices.joined(separator: ", ") + L(" — that path is muted", " — đã tắt tiếng đường này"))
                     .font(Theme.body(13, weight: .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Theme.coral))
@@ -80,7 +80,7 @@ struct DevicePicker: View {
         } label: {
             HStack(spacing: 4) {
                 Circle().fill(cur == nil ? Theme.coral : (cur!.isDisplayAudio ? Theme.yellow : Theme.green)).frame(width: 7, height: 7)
-                Text("\(label) \(cur?.name ?? "chưa có")").font(Theme.body(11, weight: .semibold)).lineLimit(1)
+                Text("\(label) \(cur?.name ?? L("none", "chưa có"))").font(Theme.body(11, weight: .semibold)).lineLimit(1)
             }
         }
         .menuStyle(.borderlessButton).fixedSize()
@@ -103,6 +103,6 @@ struct LibraryChip: View {
         .padding(.horizontal, 6).padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 6).fill(Theme.panelHi))
         .onDrag { NSItemProvider(object: "media:\(item.id.uuidString)" as NSString) }
-        .help("Kéo vào một phần (hoặc dòng nhạc nền)")
+        .help(L("Drag into a section (or a music lane)", "Kéo vào một phần (hoặc dòng nhạc nền)"))
     }
 }

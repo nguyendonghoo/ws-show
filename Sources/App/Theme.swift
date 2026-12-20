@@ -89,5 +89,6 @@ struct PillButton: ButtonStyle {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 8).fill(active ? color : (configuration.isPressed ? Theme.panelHi.opacity(1.5) : Theme.panelHi)))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? color : .clear, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }

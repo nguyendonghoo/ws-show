@@ -48,6 +48,7 @@ final class Playback {
         }
         devices.onChange = { [weak self] in self?.routeAudio() }
         output.attach()
+        startLiveSaving()
         routeAudio()
         preloadNext()
     }
@@ -57,6 +58,21 @@ final class Playback {
     func shutdown() {
         engine.stopAll(); music.stop(fade: 0); output.close()
         try? store.saveLive(nil)
+        liveSaveTimer?.invalidate()
+    }
+
+    @ObservationIgnored private var liveSaveTimer: Timer?
+    func startLiveSaving() {
+        liveSaveTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, var s = self.transport.liveState else { return }
+                if let cur = self.engine.current, cur.isLoop, let t = cur.player?.currentTime().seconds, self.duration > 0 {
+                    s.position = t.truncatingRemainder(dividingBy: self.duration)
+                } else if self.engine.current?.isLoop == false { s.position = self.position }
+                s.musicSection = self.music.nowSection
+                try? self.store.saveLive(s)
+            }
+        }
     }
 
     // MARK: operator actions
@@ -73,6 +89,13 @@ final class Playback {
     func toggleBlackout() { execute(transport.toggleBlackout()) }
     func toggleLogo() { execute(transport.toggleLogo()) }
     func selectTab(_ id: UUID) { transport.selectTab(id); tick += 1 }
+
+    /// After a crash: put the transport back on the saved cue (engine already told to play it).
+    func resumeTransport(_ r: LiveState) {
+        _ = transport.fire(r.cue, now: now, force: true)
+        if let s = r.musicSection { startLane(s, fade: 2) }
+        tick += 1
+    }
 
     // MARK: emergency
 
@@ -182,7 +205,7 @@ final class Playback {
 
     func title(_ ref: CueRef?) -> String {
         guard let ref, let m = model, let sec = m.show.section(of: ref), let b = m.show.block(ref) else { return "—" }
-        let name = b.isGroup ? "cụm \(b.cells.count) ô" : (m.show.item(b.cells.first?.media ?? UUID())?.name ?? "")
+        let name = b.isGroup ? L("group of \(b.cells.count)", "cụm \(b.cells.count) ô") : (m.show.item(b.cells.first?.media ?? UUID())?.name ?? "")
         return "\(sec.name) · \(name)"
     }
 
