@@ -268,6 +268,14 @@ struct CellView: View {
                     .contextMenu { Button(L("Volume…", "Chỉnh âm lượng…")) { showVolume = true } }
                     .popover(isPresented: $showVolume) { CellVolumePopover(cellID: cell.id) }
                 }
+                if model.mode == .live, model.show.block(ref)?.isGroup == true,
+                   !(live && model.playback?.cellProgress(ref)?.index == index) {
+                    Image(systemName: "play.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 22, height: 22).background(Circle().fill(Theme.green.opacity(0.9)))
+                        .padding(4).frame(width: 120, height: 68, alignment: .topLeading)
+                        .allowsHitTesting(false)
+                        .help(L("Click the clip to play from here", "Bấm vào clip để phát từ clip này"))
+                }
                 if live, let p = model.playback?.cellProgress(ref), p.index == index {
                     RoundedRectangle(cornerRadius: 6).stroke(Theme.orange, lineWidth: 3).frame(width: 120, height: 68)
                     if let f = p.fraction {
@@ -288,7 +296,11 @@ struct CellView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            if model.mode == .live { model.fire(ref); return }
+            if model.mode == .live {
+                // in a group: play from this clip / open on this image
+                if model.show.block(ref)?.isGroup == true { model.fireCell(ref, cell: index) } else { model.fire(ref) }
+                return
+            }
             let flags = NSEvent.modifierFlags
             if flags.contains(.command) || flags.contains(.shift) {
                 if selected { model.selection.remove(cell.id) } else { model.selection.insert(cell.id) }

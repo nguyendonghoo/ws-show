@@ -117,6 +117,13 @@ final class ScenarioRunner {
             }
             self.pb.videoDeviceUID = before
         }
+        // click a single clip inside a loop group / an image inside a hold group
+        a { [unowned self] in self.model.mode = .live; self.say("  click cell 2 of G"); self.pb.fireCell(G, cell: 1) }
+        w(1.5); c("33 click 2nd clip of loop group G from another cue", live: G, cell: 1)
+        a { [unowned self] in self.say("  click cell 1 of live G"); self.pb.fireCell(G, cell: 0) }
+        w(1.5); c("34 click 1st clip of the live group (jump inside)", live: G, cell: 0)
+        a { [unowned self] in self.say("  click image 3 of H"); self.pb.fireCell(H, cell: 2) }
+        w(1); c("35 click 3rd image of hold group", live: H, cell: 2, playing: false)
         // script rewritten on disk (MCP replace → new block ids) while a block is selected in the inspector
         a { [unowned self] in self.model.mode = .edit; self.model.selectedBlock = G }
         w(0.8)

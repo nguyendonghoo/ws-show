@@ -37,6 +37,19 @@ func plays(_ cmds: [PlayerCommand]) -> [(CueRef, Int, Double?)] {
 }
 
 func transportTests() {
+    suite("fire_cell") {
+        let f = makeFixture(); let t = Transport(show: f.show)
+        let p = plays(t.fireCell(f.G, cell: 1, now: 0))
+        check(p.count == 1 && p[0].0 == f.G && abs((p[0].2 ?? 0) - 6.05) < 0.001, "video group starts at cell 2 (offset = cell 1 duration)")
+        let again = plays(t.fireCell(f.G, cell: 0, now: 5))
+        check(again.count == 1 && (again[0].2 ?? -1) == 0, "clicking a cell of the live group jumps inside it")
+        let h = plays(t.fireCell(f.H, cell: 2, now: 10))
+        check(h.count == 1 && h[0].1 == 2 && t.liveItemIndex == 2, "image hold group opens on the clicked image")
+        _ = t.go(now: 15)
+        check(t.live == f.c7, "GO after the last image moves on")
+        let h2 = plays(t.fireCell(f.H, cell: 0, now: 20)); _ = plays(t.fireCell(f.H, cell: 1, now: 25))
+        check(h2.count == 1 && t.liveItemIndex == 1, "clicking another image of the live hold group steps to it")
+    }
     suite("go_sequence") {
         let f = makeFixture(); let t = Transport(show: f.show)
         check(t.next == f.G, "initial next is first cue")

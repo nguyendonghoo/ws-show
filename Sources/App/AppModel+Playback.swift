@@ -6,6 +6,7 @@ extension AppModel {
     var musicSectionID: UUID? { playback?.music.nowSection }
 
     func fire(_ ref: CueRef) { playback?.fire(ref) }
+    func fireCell(_ ref: CueRef, cell: Int) { playback?.fireCell(ref, cell: cell) }
 
     func setEmergency(_ ref: CueRef?) { commit { $0.emergencyCue = ref } }
 }

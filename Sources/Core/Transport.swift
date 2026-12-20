@@ -69,6 +69,29 @@ final class Transport {
         return finishPendingTransition() + start(ref)
     }
 
+    /// Start a group at one of its cells (operator clicked that cell). Images: open on that image.
+    /// Videos: start at the cell's offset in the group (sum of earlier cells' durations). Works on the live cue too.
+    func fireCell(_ ref: CueRef, cell: Int, now: TimeInterval) -> [PlayerCommand] {
+        guard let b = show.block(ref), b.cells.indices.contains(cell), accept(now) else { return [] }
+        let images = show.kinds(of: b).allSatisfy { $0 == .image }
+        if images {
+            if ref == live {
+                liveItemIndex = cell
+                return finishPendingTransition() + [stepCommand(ref, b)]
+            }
+            var cmds = finishPendingTransition() + start(ref)
+            liveItemIndex = cell
+            cmds = cmds.map { c in
+                if case let .play(cue, _, tr, s, r) = c, cue == ref { return .play(cue: cue, itemIndex: cell, transition: tr, seconds: s, resumeAt: r) }
+                return c
+            }
+            return cmds
+        }
+        // +0.05 s: land safely inside the clip even if the stored duration is rounded a little short
+        let offset = cell == 0 ? 0 : b.cells.prefix(cell).reduce(0.05) { $0 + (show.item($1.media)?.duration ?? 0) }
+        return finishPendingTransition() + start(ref, resumeAt: offset)
+    }
+
     func back(now: TimeInterval) -> [PlayerCommand] {
         guard let l = live, let b = show.block(l), b.settings.playMode == .hold, liveItemIndex > 0, accept(now) else { return [] }
         let cmds = finishPendingTransition()

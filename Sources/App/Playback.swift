@@ -80,6 +80,7 @@ final class Playback {
     func go() { execute(transport.go(now: now)) }
     func back() { execute(transport.back(now: now)) }
     func fire(_ ref: CueRef) { execute(transport.fire(ref, now: now)) }
+    func fireCell(_ ref: CueRef, cell: Int) { execute(transport.fireCell(ref, cell: cell, now: now)) }
     func jumpToSection(_ i: Int) { execute(transport.jumpToSection(i, now: now)) }
     func fireSection(_ section: Section, tab: UUID) {
         guard let first = section.blocks.first else { return }
