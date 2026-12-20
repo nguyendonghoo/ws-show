@@ -21,8 +21,13 @@ final class Slot {
     var gain: Float = 1          // target audio gain for this slot
     var cellGains: [Float] = []  // for single video: cell gain; composition handles per-segment
 
+    /// Every slot not yet torn down (debug / scenario checks).
+    static var alive = NSHashTable<Slot>.weakObjects()
+    var dead = false
+
     init(cue: CueRef) {
         self.cue = cue
+        Slot.alive.add(self)
         for l in [out, prev] {
             l.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             l.opacity = 0
@@ -33,6 +38,8 @@ final class Slot {
     func setOpacity(_ o: Float) { out.opacity = o; prev.opacity = o }
 
     func tearDown() {
+        dead = true
+        Slot.alive.remove(self)
         imageTimer?.invalidate()
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         if let t = timeObserver { player?.removeTimeObserver(t) }
@@ -57,6 +64,19 @@ final class LogoLayer: CALayer {
     override func layoutSublayers() {
         let h = bounds.height * 0.18, w = h * 3.2
         mark.frame = CGRect(x: (bounds.width - w) / 2, y: (bounds.height - h) / 2, width: w, height: h)
+    }
+}
+
+/// Dev trace: WSSHOW_TRACE=1 → build/engine.log
+enum Trace {
+    static let on = ProcessInfo.processInfo.environment["WSSHOW_TRACE"] == "1"
+    static let url = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("engine.log")
+    static let t0 = CACurrentMediaTime()
+    static func log(_ s: @autoclosure () -> String) {
+        guard on else { return }
+        let line = String(format: "%7.3f ", CACurrentMediaTime() - t0) + s() + "\n"
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close() }
+        else { try? line.write(to: url, atomically: false, encoding: .utf8) }
     }
 }
 
@@ -112,6 +132,7 @@ final class PlayerEngine {
 
     func execute(_ cmds: [PlayerCommand]) {
         for c in cmds {
+            Trace.log("cmd \(c)")
             switch c {
             case let .play(cue, idx, tr, secs, resume): play(cue, itemIndex: idx, transition: tr, seconds: secs, resumeAt: resume)
             case .finishTransitionNow: finishNow()
@@ -141,13 +162,16 @@ final class PlayerEngine {
         }
         let slot: Slot
         if let p = parked, p.cue == cue, resumeAt != nil {
+            Trace.log("play: reuse parked")
             parked = nil
             slot = p
             if let r = resumeAt { slot.player?.seek(to: CMTime(seconds: r, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
         } else if let p = preloaded, p.cue == cue, resumeAt == nil {
+            Trace.log("play: use preloaded")
             preloaded = nil
             slot = p
         } else {
+            Trace.log("play: new slot")
             guard let s = makeSlot(cue, itemIndex: itemIndex, resumeAt: resumeAt) else { return }
             slot = s
         }
@@ -338,7 +362,8 @@ final class PlayerEngine {
         let secs = transition == .cut ? 0 : seconds
 
         let begin = { [weak self] in
-            guard let self, slot === self.current else { return }
+            guard let self, slot === self.current else { Trace.log("begin: stale slot, skipped"); return }
+            Trace.log("begin")
             self.waitingSlot = nil; self.waitingOutgoing = nil
             if slot.player == nil, let b = self.show.block(slot.cue), b.settings.playMode != .hold {
                 self.scheduleImageTimer(slot, block: b)
@@ -347,6 +372,7 @@ final class PlayerEngine {
             self.runFade(incoming: slot, outgoing: old, seconds: secs, throughBlack: transition == .fadeThroughBlack)
         }
         // Wait for the first frame (max 3 s) so a fade never goes through black by accident.
+        Trace.log("transitionTo ready=\(slot.outPlayerLayer?.isReadyForDisplay ?? true) hadWaiting=\(old !== self.current) secs=\(secs)")
         if let pl = slot.outPlayerLayer, !pl.isReadyForDisplay {
             waitingSlot = slot; waitingOutgoing = old
             var fired = false
@@ -354,7 +380,7 @@ final class PlayerEngine {
             slot.readyObservation = pl.observe(\.isReadyForDisplay, options: [.new]) { l, _ in
                 if l.isReadyForDisplay { DispatchQueue.main.async { MainActor.assumeIsolated { fire() } } }
             }
-            slot.player?.preroll(atRate: 1) { _ in }
+            // No preroll: AVPlayer throws if prerolled before readyToPlay, and a paused item shows its first frame anyway.
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { fire() }
         } else {
             begin()
@@ -365,6 +391,7 @@ final class PlayerEngine {
         let startOut = outgoing?.player?.volume ?? 0
         let finish = { [weak self] in
             guard let self else { return }
+            Trace.log("finish")
             self.fadeTimer?.invalidate(); self.fadeTimer = nil
             CATransaction.begin(); CATransaction.setDisableActions(true)
             incoming.setOpacity(1)
@@ -415,6 +442,7 @@ final class PlayerEngine {
     func finishNow() { pendingFinish?() }
 
     private func retire(_ s: Slot) {
+        Trace.log("retire park=\(s.cue == parkRequest && s.player != nil)")
         if s.cue == parkRequest, s.player != nil {
             parked?.tearDown()
             s.player?.pause()
@@ -446,6 +474,13 @@ final class PlayerEngine {
     }
 
     var currentSummary: (cue: CueRef, index: Int)? { current.map { ($0.cue, $0.imageIndex) } }
+
+    // MARK: debug state for scenario tests
+    var debugLayersOnScreen: Int { outContent.sublayers?.count ?? 0 }
+    var debugAudiblePlayers: Int { Slot.alive.allObjects.filter { ($0.player?.rate ?? 0) > 0 && ($0.player?.volume ?? 0) > 0.01 }.count }
+    var debugPlayingPlayers: Int { Slot.alive.allObjects.filter { ($0.player?.rate ?? 0) > 0 }.count }
+    var debugFading: Bool { pendingFinish != nil }
+    var debugWaiting: Bool { waitingSlot != nil }
 
     func stopAll() {
         allSlots.forEach { $0.tearDown() }

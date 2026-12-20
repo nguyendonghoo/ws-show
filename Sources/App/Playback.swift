@@ -64,7 +64,7 @@ final class Playback {
     @ObservationIgnored private var liveSaveTimer: Timer?
     func startLiveSaving() {
         liveSaveTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
+            DispatchQueue.main.async {
                 guard let self, var s = self.transport.liveState else { return }
                 if let cur = self.engine.current, cur.isLoop, let t = cur.player?.currentTime().seconds, self.duration > 0 {
                     s.position = t.truncatingRemainder(dividingBy: self.duration)

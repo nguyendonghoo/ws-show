@@ -14,6 +14,7 @@ struct WSShowMain {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var scenario: ScenarioRunner?
     var window: NSWindow!
     let model = AppModel()
     var keyboard: Keyboard?
@@ -46,6 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         model.reopenLast()
+        if ProcessInfo.processInfo.environment["WSSHOW_SCENARIO"] == "1" {
+            let runner = ScenarioRunner(model: model)
+            scenario = runner
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { runner.start() }
+        }
         // Dev hook: `kill -USR1 <pid>` renders the app's own windows to build/snapshots/ (never the rest of the screen).
         signal(SIGUSR1, SIG_IGN)
         let src = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
@@ -81,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let d = NSApp.delegate as? AppDelegate, let pb = d.model.playback, let cur = pb.engine.current {
             lines.append("live=\(pb.liveTitle) next=\(pb.nextTitle) blackout=\(pb.transport.blackout) music=\(pb.music.nowPlaying ?? "-") playing=\(pb.music.isPlaying)")
+            if let p = cur.player { lines.append("tcs=\(p.timeControlStatus.rawValue) reason=\(p.reasonForWaitingToPlay?.rawValue ?? "-") item=\(p.currentItem?.status.rawValue ?? -1) err=\(p.currentItem?.error?.localizedDescription ?? "-") alive=\(Slot.alive.count) layers=\(pb.engine.debugLayersOnScreen) fading=\(pb.engine.debugFading) waiting=\(pb.engine.debugWaiting) transport.trans=\(pb.transport.isTransitioning)") }
             lines.append("player rate=\(cur.player?.rate ?? -1) ready=\(cur.outPlayerLayer?.isReadyForDisplay ?? false) opacity=\(cur.out.opacity) vol=\(cur.player?.volume ?? -1) t=\(cur.player?.currentTime().seconds ?? -1)")
         }
         try? lines.joined(separator: "\n").write(to: dir.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
