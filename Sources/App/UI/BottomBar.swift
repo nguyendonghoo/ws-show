@@ -75,7 +75,7 @@ struct DevicePicker: View {
         let cur = devices.first { $0.uid == uid }
         Menu {
             ForEach(devices) { d in
-                Button((d.isDisplayAudio ? "📺 " : "") + d.name) { uid = d.uid }
+                Button((d.isDisplayAudio ? "📺 " : "") + d.name + (d.uid == uid ? "  ✓" : "")) { uid = d.uid; MusicPlayer.testTone(deviceUID: d.uid) }   // audible confirmation on the new path
             }
         } label: {
             HStack(spacing: 4) {

@@ -67,3 +67,24 @@ final class AudioDevices {
         return v
     }
 }
+
+extension AudioDevices {
+    /// True while some process is playing through the device (diagnostics).
+    static func isRunning(_ uid: String) -> Bool {
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var size: UInt32 = 0
+        AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size)
+        var ids = [AudioDeviceID](repeating: 0, count: Int(size) / 4)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &ids)
+        for id in ids {
+            var ua = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceUID, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            var s: CFString = "" as CFString; var sz = UInt32(MemoryLayout<CFString>.size)
+            guard AudioObjectGetPropertyData(id, &ua, 0, nil, &sz, &s) == noErr, (s as String) == uid else { continue }
+            var ra = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+            var v: UInt32 = 0; var vs: UInt32 = 4
+            AudioObjectGetPropertyData(id, &ra, 0, nil, &vs, &v)
+            return v != 0
+        }
+        return false
+    }
+}

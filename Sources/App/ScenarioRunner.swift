@@ -98,6 +98,25 @@ final class ScenarioRunner {
             let v = self.pb.engine.debugFirstSegmentVolume
             if v != 0 { self.failures += 1; self.say("FAIL  30 muting a cell of the live group did not reach the audio mix (volume \(v.map { "\($0)" } ?? "nil"))") } else { self.say("PASS  30 mute cell in live group") }
         }
+        // audio path switching while a clip plays
+        click(c5)
+        w(1.5)
+        a { [unowned self] in
+            let outs = self.pb.devices.outputs
+            self.say("  outputs: " + outs.map { "\($0.name)\($0.isDisplayAudio ? "(display)" : "")" }.joined(separator: ", "))
+            guard outs.count >= 2 else { self.say("SKIP  31 needs two audio outputs"); return }
+            let before = self.pb.videoDeviceUID
+            for d in outs + outs.reversed() {
+                self.pb.videoDeviceUID = d.uid
+                RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+                let pl = self.pb.engine.current?.player
+                let ok = pl?.audioOutputDeviceUniqueID == d.uid
+                let run = outs.map { "\($0.name)=\(AudioDevices.isRunning($0.uid) ? 1 : 0)" }.joined(separator: " ")
+                if !ok || !AudioDevices.isRunning(d.uid) { self.failures += 1 }
+                self.say("\(ok && AudioDevices.isRunning(d.uid) ? "PASS" : "FAIL")  31 video → \(d.name): player=\(pl?.audioOutputDeviceUniqueID ?? "nil") rate=\(pl?.rate ?? -1) vol=\(pl?.volume ?? -1) running: \(run)")
+            }
+            self.pb.videoDeviceUID = before
+        }
         a { [unowned self] in self.say("DONE failures=\(self.failures)") }
         next()
     }
