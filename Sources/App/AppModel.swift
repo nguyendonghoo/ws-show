@@ -109,7 +109,11 @@ final class AppModel {
 
     /// Persist after every mutation.
     func commit(_ change: (inout Show) -> Void) {
-        change(&show)
+        // Mutate a copy: closures read self.show (locate(...)) while editing; changing `show` in place
+        // was a Swift exclusivity violation → crash on section move/rename/collapse/delete/lane edits.
+        var copy = show
+        change(&copy)
+        show = copy
         defer { seenMTime = showMTime() }
         do { try store?.save(show) } catch { errorMessage = L("Save failed: ", "Lỗi lưu show: ") + error.localizedDescription }
         onShowChanged?()

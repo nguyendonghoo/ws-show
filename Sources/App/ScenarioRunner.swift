@@ -124,6 +124,15 @@ final class ScenarioRunner {
         w(1.5); c("34 click 1st clip of the live group (jump inside)", live: G, cell: 0)
         a { [unowned self] in self.say("  click image 3 of H"); self.pb.fireCell(H, cell: 2) }
         w(1); c("35 click 3rd image of hold group", live: H, cell: 2, playing: false)
+        // section editing (crashed live: exclusivity violation inside commit)
+        a { [unowned self] in
+            let m = self.model, tab = m.show.tabs[0], s0 = tab.sections[0].id, s1 = tab.sections[1].id
+            m.toggleCollapse(s0); m.toggleCollapse(s0)
+            m.renameSection(s1, tab.sections[1].name)
+            m.moveSection(s1, by: -1); m.moveSection(s1, by: 1)
+            m.setLane(s1, m.show.tabs[0].sections.first { $0.id == s1 }?.music)
+            self.say(m.show.tabs[0].sections.map(\.id) == tab.sections.map(\.id) ? "PASS  36 section edit actions (collapse, rename, move, lane)" : "FAIL  36 section order changed")
+        }
         // script rewritten on disk (MCP replace → new block ids) while a block is selected in the inspector
         a { [unowned self] in self.model.mode = .edit; self.model.selectedBlock = G }
         w(0.8)

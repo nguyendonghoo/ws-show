@@ -74,12 +74,17 @@ func applyScript(_ spec: ScriptSpec, to show: Show, replace: Bool) throws -> Sho
         return min(1, max(0, v))
     }
 
+    // replace: keep ids of tabs/sections/cues that still exist (matched by name / by media list), so a cue
+    // that is live or NEXT in the app survives an agent rewriting the script mid-show.
+    var usedBlockIDs = Set<UUID>()
     var built: [ScriptTab] = []
     for t in spec.tabs {
-        var tab = ScriptTab(id: UUID(), name: t.name, sections: [])
+        let oldTab = replace ? show.tabs.first { $0.name == t.name } : nil
+        var tab = ScriptTab(id: oldTab?.id ?? UUID(), name: t.name, sections: [])
         for s in t.sections {
             let here = "\(t.name) › \(s.name)"
-            var sec = Section(id: UUID(), name: s.name, collapsed: false, blocks: [], music: nil)
+            let oldSec = oldTab?.sections.first { $0.name == s.name }
+            var sec = Section(id: oldSec?.id ?? UUID(), name: s.name, collapsed: oldSec?.collapsed ?? false, blocks: [], music: nil)
             for (ci, c) in s.cues.enumerated() {
                 let at = "\(here) › cue \(ci + 1)"
                 if c.media.isEmpty { errors.append("\(at): no media"); continue }
@@ -105,7 +110,10 @@ func applyScript(_ spec: ScriptSpec, to show: Show, replace: Bool) throws -> Sho
                 if let v = c.endAction { settings.endAction = v }
                 if let v = c.music { settings.music = v }
                 if let v = c.imageSeconds { settings.imageSeconds = max(1, v) }
-                let block = Block(id: UUID(), cells: cells, isGroup: cells.count > 1, settings: settings)
+                let mediaIDs = cells.map(\.media)
+                let reuse = oldSec?.blocks.first { $0.cells.map(\.media) == mediaIDs && !usedBlockIDs.contains($0.id) }?.id
+                let block = Block(id: reuse ?? UUID(), cells: cells, isGroup: cells.count > 1, settings: settings)
+                usedBlockIDs.insert(block.id)
                 if c.emergency == true { emergency.append((t.name, block.id)) }
                 sec.blocks.append(block)
             }

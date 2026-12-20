@@ -54,6 +54,18 @@ func scriptSpecTests() {
         let s2 = try applyScript(back, to: s, replace: true)
         check(scriptSpec(from: s2) == back, "stable")
         check(back.tabs[0].sections[0].cues[0].media[0].muted == true, "muted kept")
+        check(s2.tabs[0].id == s.tabs[0].id && s2.tabs[0].sections[0].id == s.tabs[0].sections[0].id
+              && s2.tabs[0].sections[0].blocks[0].id == s.tabs[0].sections[0].blocks[0].id,
+              "replace keeps ids of unchanged tabs/sections/cues (live cue survives an agent rewrite)")
+    }
+    suite("spec_replace_reorder_keeps_cue_ids") {
+        let spec = try json(#"{"tabs":[{"name":"A","sections":[{"name":"S","cues":[{"media":["clip1"]},{"media":["clip2"]}]}]}]}"#)
+        let s = try applyScript(spec, to: lib(), replace: true)
+        let swapped = try json(#"{"tabs":[{"name":"A","sections":[{"name":"S","cues":[{"media":["clip2"]},{"media":["clip1"]},{"media":["clip1"]}]}]}]}"#)
+        let s2 = try applyScript(swapped, to: s, replace: true)
+        let old = s.tabs[0].sections[0].blocks, new = s2.tabs[0].sections[0].blocks
+        check(new[0].id == old[1].id && new[1].id == old[0].id, "cues matched by their media, not position")
+        check(Set(new.map(\.id)).count == 3, "a duplicate cue gets a fresh id")
     }
 }
 
