@@ -76,7 +76,8 @@ let tools: [[String: Any]] = [
      "inputSchema": ["type": "object", "properties": [
         "show": ["type": "string"],
         "paths": ["type": "array", "items": ["type": "string"], "description": "Files and/or folders"],
-        "link": ["type": "boolean", "description": "Link instead of copy (default false = copy, safer)"]], "required": ["show", "paths"]]],
+        "link": ["type": "boolean", "description": "Link instead of copy (default false = copy, safer)"],
+        "prefix": ["type": "string", "description": "Added in front of every imported name, e.g. \"game2-\". Use it when two folders contain the same file names."]], "required": ["show", "paths"]]],
     ["name": "import_pdf",
      "description": "Split a PDF into page images and add them as a new section holding one hold-mode image group (operator steps page by page with GO). Good for quiz / Q&A / slides.",
      "inputSchema": ["type": "object", "properties": [
@@ -93,6 +94,10 @@ let tools: [[String: Any]] = [
      "description": "Delete media from the show (and every cue/music track that uses it). Copied files are deleted from the show folder.",
      "inputSchema": ["type": "object", "properties": [
         "show": ["type": "string"], "names": ["type": "array", "items": ["type": "string"]]], "required": ["show", "names"]]],
+    ["name": "rename_media",
+     "description": "Give media short, readable names (shown on every cell for the operator), e.g. {\"gift-of-music-tiet-muc_03-hai-lam\": \"TM 03 · Hải Lâm\"}. The script keeps working (cues point to media by id).",
+     "inputSchema": ["type": "object", "properties": [
+        "show": ["type": "string"], "renames": ["type": "object", "description": "old name → new name"]], "required": ["show", "renames"]]],
     ["name": "check_show",
      "description": "Check the show for problems: missing files, empty sections, unused media, once-cues with nothing after them. Run after set_script.",
      "inputSchema": ["type": "object", "properties": ["show": ["type": "string"]], "required": ["show"]]],
@@ -127,10 +132,18 @@ func call(_ name: String, _ a: [String: Any]) async throws -> String {
             } else if Importer.kind(of: u) != nil { files.append(u) }
             else { skipped.append(u.lastPathComponent) }
         }
+        let prefix = a["prefix"] as? String ?? ""
+        func finalName(_ u: URL) -> String { (prefix + u.deletingPathExtension().lastPathComponent).lowercased() }
+        var seen: [String: String] = [:]
+        for f in files {
+            if let other = seen[finalName(f)] { throw ToolError(message: "two files would get the same name \"\(finalName(f))\": \(other) and \(f.path). Import them in separate calls with different \"prefix\" values.") }
+            seen[finalName(f)] = f.path
+        }
         let existing = Set(show.media.map { $0.name.lowercased() })
-        let dupes = files.filter { existing.contains($0.deletingPathExtension().lastPathComponent.lowercased()) }
-        files.removeAll { existing.contains($0.deletingPathExtension().lastPathComponent.lowercased()) }
-        let items = try await Importer(store: store).importFiles(files, link: (a["link"] as? Bool) ?? false)
+        let dupes = files.filter { existing.contains(finalName($0)) }
+        files.removeAll { existing.contains(finalName($0)) }
+        var items = try await Importer(store: store).importFiles(files, link: (a["link"] as? Bool) ?? false)
+        for i in items.indices { items[i].name = prefix + items[i].name }
         show.media += items
         try store.save(show)
         return jsonText(["imported": items.map(\.name), "alreadyInShow": dupes.map(\.lastPathComponent),
@@ -173,6 +186,22 @@ func call(_ name: String, _ a: [String: Any]) async throws -> String {
         }
         try store.save(show)
         return jsonText(["removed": removed])
+
+    case "rename_media":
+        var (store, show) = try openStore(a)
+        guard let r = a["renames"] as? [String: String] else { throw ToolError(message: "renames must be an object old → new") }
+        var errs: [String] = []
+        for (old, new) in r {
+            guard let m = findMedia(old, in: show), let i = show.media.firstIndex(where: { $0.id == m.id }) else { errs.append("unknown media \"\(old)\""); continue }
+            let n = new.trimmingCharacters(in: .whitespaces)
+            if n.isEmpty { errs.append("empty new name for \"\(old)\""); continue }
+            show.media[i].name = n
+        }
+        let lower = show.media.map { $0.name.lowercased() }
+        for d in Set(lower) where lower.filter({ $0 == d }).count > 1 { errs.append("duplicate name after renaming: \"\(d)\"") }
+        guard errs.isEmpty else { throw ToolError(message: "Nothing was renamed:\n" + errs.joined(separator: "\n")) }
+        try store.save(show)
+        return jsonText(["renamed": r.count])
 
     case "check_show":
         let (store, show) = try openStore(a)

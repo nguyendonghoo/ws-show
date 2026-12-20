@@ -16,7 +16,9 @@ description: Use when asked to build, set up, fill in or change a WS Show show (
 ## Recipe
 
 1. **Import everything first.** Call `create_show` (or use the given `.wsshow`). Then `import_media` with every video, image and music folder, then `import_pdf` for every PDF. Paths may use `~`.
-2. Call **`get_show`**. Use the exact media names it returns (`name`, file name without its extension). PDF pages are named like `Quiz_YEP – trang 1`.
+   - If two folders share file names (game1/01-question-1.mp4, game2/01-question-1.mp4), import each folder in its own call with a `prefix` ("tc1-", "tc2-").
+   - If the media come to more than about half of the free disk space, use `link:true` and put the show inside the event folder.
+2. Call **`get_show`**. If the names are long or look alike (`gift-of-music-tiet-muc_03-hai-lam`), call **`rename_media`** to short operator labels ("TM 03 · Hải Lâm", "TC1 · Câu 1"); the cells show these names live. Then Use the exact media names it returns (`name`, file name without its extension). PDF pages are named like `Quiz_YEP – trang 1`.
 3. Write the **whole script in ONE `set_script` call with mode `replace`**: the main tab with every section in rundown order, including the PDF section (rebuild it from its page names), plus the backup tab. Don't stitch tabs together with append to get the order right.
 4. If `set_script` returns errors, nothing was written. Fix every listed problem and call it again.
 5. Run **`check_show`**. Write the final message only from its real output.
