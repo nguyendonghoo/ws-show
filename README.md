@@ -8,7 +8,8 @@ Measured on M4 Pro (1080p loop + crossfade): **~61 MB physical memory, ~4% CPU p
 ```bash
 scripts/build.sh                 # → build/WS Show.app (copy it to /Applications if you like)
 open "build/WS Show.app"
-scripts/test.sh                  # unit tests (110)
+scripts/test.sh                  # unit tests (143)
+scripts/scenario.sh              # in-app operator scenarios (clicks at start/middle/end, races, backup bg…)
 ```
 Samples for practice: `scripts/make-samples.sh && scripts/make-demo-show.sh` → `samples/Demo.wsshow`.
 
@@ -58,15 +59,22 @@ An agent can build a show itself: import videos, images, music and PDFs, write t
 Add it to Claude Code:
 
 ```bash
-claude mcp add wsshow -- "/Users/dongho/Downloads/tool ho tro video su kien/build/wsshow-mcp"
+claude mcp add wsshow -- "$PWD/build/wsshow-mcp"     # run from the repo folder
 ```
 
 Add it to Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
 ```json
-{ "mcpServers": { "wsshow": { "command": "/Users/dongho/Downloads/tool ho tro video su kien/build/wsshow-mcp" } } }
+{ "mcpServers": { "wsshow": { "command": "/path/to/ws-show/build/wsshow-mcp" } } }
 ```
 
 Tools: `create_show`, `import_media` (files or folders), `import_pdf`, `get_show`, `set_script` (replace or append), `remove_media`, `check_show`. The script format and its rules are in the `set_script` description, so the agent reads them itself.
 
 Example request to an agent: *"Create the show Gala 2027 in ~/Shows, import the ~/Gala/video folder, then build the script from ~/Gala/kichban.docx: welcome loops clips 1–4 with background music at 50%, opening plays clip 5 once and then returns to the loop, the quiz uses quiz.pdf…"*
+
+## Requirements
+macOS 14+, Apple Silicon, Swift toolchain (Command Line Tools). Built with plain `swiftc` — no Xcode project needed.
+
+## License
+Code: MIT (see `LICENSE`). Fonts in `Resources/` (Bricolage Grotesque, Nunito) are under the SIL Open Font License 1.1.
+The Wondersound name and logo (`assets/`, `Resources/wondersound-white.svg`, app icon) are trademarks of Wondersound Music Center and are not covered by the MIT license — replace them in your own builds.
