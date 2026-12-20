@@ -36,7 +36,9 @@ final class Transport {
         if let l = live, show.block(l) == nil { live = nil; liveItemIndex = 0 }
         if let n = next, show.block(n) == nil { next = nil }
         if let l = lastLoop, show.block(l.cue) == nil { lastLoop = nil }
-        if let t = activeTab, show.tab(t) == nil { activeTab = show.tabs.first?.id }
+        if activeTab.map({ show.tab($0) == nil }) ?? true { activeTab = show.tabs.first?.id }
+        // Nothing queued and nothing on air (e.g. the script was rewritten on disk): queue the first cue again.
+        if next == nil, live == nil, let t = activeTab { next = show.cues(in: t).first }
     }
 
     func selectTab(_ id: UUID) { if show.tab(id) != nil { activeTab = id } }

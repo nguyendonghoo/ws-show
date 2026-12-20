@@ -23,6 +23,8 @@ final class AppModel {
     var resumeOffer: LiveState?
     @ObservationIgnored let guardian = SystemGuard()
     @ObservationIgnored var onShowChanged: (() -> Void)?
+    @ObservationIgnored private var watchTimer: Timer?
+    @ObservationIgnored private var seenMTime: Date?
 
     var hasShow: Bool { store != nil }
 
@@ -69,6 +71,8 @@ final class AppModel {
         selection = []; selectedBlock = nil; thumbCache = [:]
         UserDefaults.standard.set(store.folder.path, forKey: "lastShowPath")
         resumeOffer = store.loadLive()
+        seenMTime = showMTime()
+        startWatching()
         onShowChanged?()
         guardian.beginShowAssertions()
         runPreflight(openSheetOnProblems: true)
@@ -95,6 +99,7 @@ final class AppModel {
     }
 
     func reopenLast() {
+        if let p = ProcessInfo.processInfo.environment["WSSHOW_SHOW"] { openShow(URL(fileURLWithPath: p)); return }   // dev/testing
         if let p = UserDefaults.standard.string(forKey: "lastShowPath"), FileManager.default.fileExists(atPath: p) {
             openShow(URL(fileURLWithPath: p))
         }
@@ -103,7 +108,35 @@ final class AppModel {
     /// Persist after every mutation.
     func commit(_ change: (inout Show) -> Void) {
         change(&show)
+        defer { seenMTime = showMTime() }
         do { try store?.save(show) } catch { errorMessage = L("Save failed: ", "Lỗi lưu show: ") + error.localizedDescription }
+        onShowChanged?()
+    }
+
+    // MARK: external edits (agent / MCP writes show.json)
+
+    private func showMTime() -> Date? {
+        guard let store else { return nil }
+        return (try? store.showURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    private func startWatching() {
+        watchTimer?.invalidate()
+        watchTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            DispatchQueue.main.async { self?.reloadIfChangedOnDisk() }
+        }
+    }
+
+    func reloadIfChangedOnDisk() {
+        guard let store, let m = showMTime(), m != seenMTime else { return }
+        seenMTime = m
+        guard let s = try? store.load(), s != show else { return }
+        show = s
+        thumbCache = [:]
+        selection = []
+        if let v = viewTab, show.tab(v) == nil { viewTab = show.tabs.first?.id }
+        if let b = selectedBlock, show.block(b) == nil { selectedBlock = nil }
+        if viewTab == nil { viewTab = show.tabs.first?.id }
         onShowChanged?()
     }
 

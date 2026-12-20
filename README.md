@@ -50,3 +50,23 @@ If the app ever quits mid-show, reopen it: the output comes back black and the c
 ## Operator scenario test
 
 `scripts/scenario.sh` opens the app on a fresh demo show and plays 26 operator scenarios: clicks at the start, middle and end of clips, clicks during crossfades, rapid clicks, GO spam, hold groups, section jumps, blackout and mute during a fade. After each one it checks that the screen matches the live cue, that video is actually moving, and that only one player is audible. The results go to `build/scenario.log` and the engine trace to `build/engine.log`. While it runs the app opens and plays by itself, so don't use it until the test finishes.
+
+## MCP for agents (`build/wsshow-mcp`)
+
+An agent can build a show itself: import videos, images, music and PDFs, write the script (loop groups, once/hold, transitions, end actions, per-clip volume and mute, background music per section with once/loop, volume and mute, plus the backup background), then check the show. If the WS Show app is open, it reloads the show by itself within about 1 second.
+
+Add it to Claude Code:
+
+```bash
+claude mcp add wsshow -- "/Users/dongho/Downloads/tool ho tro video su kien/build/wsshow-mcp"
+```
+
+Add it to Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "wsshow": { "command": "/Users/dongho/Downloads/tool ho tro video su kien/build/wsshow-mcp" } } }
+```
+
+Tools: `create_show`, `import_media` (files or folders), `import_pdf`, `get_show`, `set_script` (replace or append), `remove_media`, `check_show`. The script format and its rules are in the `set_script` description, so the agent reads them itself.
+
+Example request to an agent: *"Create the show Gala 2027 in ~/Shows, import the ~/Gala/video folder, then build the script from ~/Gala/kichban.docx: welcome loops clips 1–4 with background music at 50%, opening plays clip 5 once and then returns to the loop, the quiz uses quiz.pdf…"*

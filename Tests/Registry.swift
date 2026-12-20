@@ -7,4 +7,6 @@ func runAllSuites() {
     run("editing", editingTests)
     run("device", deviceFallbackTests)
     run("remove", removeMediaTests)
+    run("script", scriptSpecTests)
+    run("external", externalEditTransportTests)
 }

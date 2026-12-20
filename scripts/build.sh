@@ -17,4 +17,8 @@ for f in Resources/*; do
   cmp -s "$f" "$APP/Contents/Resources/$n" || cp "$f" "$APP/Contents/Resources/$n"
 done
 codesign --force -s - "$APP" >/dev/null 2>&1
-echo "built: $APP"
+# MCP server for agents (shares Core + Importer with the app)
+swiftc -O -target arm64-apple-macos14.0 -swift-version 5 -parse-as-library -module-name WSShowMCP \
+  Sources/Core/*.swift Sources/App/Importer.swift Sources/MCP/main.swift -o build/wsshow-mcp.new
+mv -f build/wsshow-mcp.new build/wsshow-mcp
+echo "built: $APP + build/wsshow-mcp"

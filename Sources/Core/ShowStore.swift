@@ -6,7 +6,7 @@ final class ShowStore {
     let folder: URL
     var mediaDir: URL { folder.appendingPathComponent("media") }
     var thumbsDir: URL { folder.appendingPathComponent("thumbs") }
-    private var showURL: URL { folder.appendingPathComponent("show.json") }
+    var showURL: URL { folder.appendingPathComponent("show.json") }
     private var backupURL: URL { folder.appendingPathComponent("show.backup.json") }
     private var liveURL: URL { folder.appendingPathComponent("live-state.json") }
 
