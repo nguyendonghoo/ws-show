@@ -37,8 +37,8 @@ struct AudioBar: View {
                 Text(L("Music", "Nhạc nền")).font(Theme.body(12, weight: .bold))
                 Slider(value: $pb.musicVolume, in: 0...1).frame(width: 110)
                 Text("\(Int((pb.musicVolume * 100).rounded()))%").font(Theme.body(11)).monospacedDigit().frame(width: 34)
-                Button { pb.music.playPause() } label: { Image(systemName: pb.music.isPlaying ? "pause.fill" : "play.fill") }.buttonStyle(.plain).help("N")
-                Button { pb.music.nextTrack() } label: { Image(systemName: "forward.end.fill") }.buttonStyle(.plain)
+                Button { pb.music.playPause() } label: { Image(systemName: pb.music.isPlaying ? "pause.fill" : "play.fill") }.buttonStyle(PressableStyle()).help("N")
+                Button { pb.music.nextTrack() } label: { Image(systemName: "forward.end.fill") }.buttonStyle(PressableStyle())
                 Text(pb.music.nowPlaying.map { name in "\(name) · \(sectionName(pb.music.nowSection))" } ?? "—")
                     .font(Theme.body(11)).foregroundStyle(Theme.muted).lineLimit(1).frame(maxWidth: 200, alignment: .leading)
             }

@@ -72,6 +72,16 @@ struct FlowLayout: Layout {
     }
 }
 
+/// Visible press feedback: sinks and brightens while held.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .brightness(configuration.isPressed ? 0.18 : 0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.6), value: configuration.isPressed)
+    }
+}
+
 struct PanelStyle: ViewModifier {
     func body(content: Content) -> some View {
         content.padding(12).background(RoundedRectangle(cornerRadius: Theme.radiusPanel).fill(Theme.panel))
@@ -90,5 +100,8 @@ struct PillButton: ButtonStyle {
             .background(RoundedRectangle(cornerRadius: 8).fill(active ? color : (configuration.isPressed ? Theme.panelHi.opacity(1.5) : Theme.panelHi)))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? color : .clear, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .brightness(configuration.isPressed ? 0.15 : 0)
+            .animation(.spring(response: 0.18, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }

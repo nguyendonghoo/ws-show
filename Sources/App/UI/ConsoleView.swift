@@ -31,7 +31,8 @@ struct ConsoleView: View {
                     Button(L("Resume", "Chạy tiếp")) { model.acceptResume() }.buttonStyle(PillButton(color: Theme.blue, active: true))
                     Button(L("Skip", "Bỏ qua")) { model.resumeOffer = nil; try? model.store?.saveLive(nil) }.buttonStyle(PillButton())
                 }
-                .padding(12).background(RoundedRectangle(cornerRadius: 10).fill(Theme.orange.opacity(0.9))).padding(.top, 8)
+                .padding(12).background(RoundedRectangle(cornerRadius: 10).fill(Theme.orange.opacity(0.95))).padding(.top, 150)
+                .shadow(radius: 12)
             }
         }
         .alert(model.errorMessage ?? "", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {

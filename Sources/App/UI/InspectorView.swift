@@ -56,7 +56,7 @@ struct InspectorView: View {
                             Text(model.show.item(c.media)?.name ?? "?").lineLimit(1).frame(width: 90, alignment: .leading)
                             Button { model.setCellAudio(c.id, muted: !c.muted) } label: {
                                 Image(systemName: c.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                            }.buttonStyle(.plain).foregroundStyle(c.muted ? Theme.coral : Theme.text)
+                            }.buttonStyle(PressableStyle()).foregroundStyle(c.muted ? Theme.coral : Theme.text)
                             Slider(value: Binding(get: { c.volume }, set: { model.setCellAudio(c.id, volume: $0) }), in: 0...1)
                             Text("\(Int((c.volume * 100).rounded()))%").monospacedDigit().frame(width: 36)
                         }

@@ -80,24 +80,31 @@ struct LiveControls: View {
                 Spacer()
                 if pb.duration > 0 { Text("\(mmss(pb.position)) / \(mmss(pb.duration))").font(Theme.body(12)).monospacedDigit().foregroundStyle(Theme.muted) }
             }
-            HStack(spacing: 6) {
-                Text(L("NEXT", "KẾ TIẾP")).font(Theme.body(11, weight: .heavy)).foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Theme.blue))
-                Text(pb.nextTitle).font(Theme.body(13)).lineLimit(1)
-            }
             Button { pb.go() } label: {
-                HStack {
-                    Text("GO").font(Theme.display(30, weight: .heavy))
-                    Text("Space").font(Theme.body(12)).opacity(0.7)
-                    Spacer()
-                    if let r = pb.remaining { Text(L("left ", "còn ") + mmss(r)).font(Theme.body(15, weight: .bold)).monospacedDigit() }
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("GO").font(Theme.display(30, weight: .heavy))
+                        Text("Space").font(Theme.body(11)).opacity(0.7)
+                    }
+                    NextThumb(pb: pb)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("NEXT", "KẾ TIẾP")).font(Theme.body(10, weight: .heavy)).opacity(0.75)
+                        Text(pb.nextTitle).font(Theme.body(13, weight: .bold)).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    if let r = pb.remaining {
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text(L("left", "còn")).font(Theme.body(10)).opacity(0.75)
+                            Text(mmss(r)).font(Theme.body(17, weight: .heavy)).monospacedDigit()
+                        }
+                    }
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 64, maxHeight: 64)
+                .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.blue))
                 .contentShape(RoundedRectangle(cornerRadius: 10))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             HStack(spacing: 6) {
                 Button(L("◀ Back", "◀ Lùi")) { pb.back() }.buttonStyle(PillButton())
                 Spacer()
@@ -146,6 +153,22 @@ struct EmergencyButton: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(on ? Theme.coral : Theme.panelHi))
             .contentShape(RoundedRectangle(cornerRadius: 8))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
+    }
+}
+
+struct NextThumb: View {
+    @Bindable var pb: Playback
+    var body: some View {
+        let media = pb.transport.next.flatMap { pb.model?.show.block($0)?.cells.first?.media }
+        Group {
+            if let m = media, let img = pb.model?.thumb(m) {
+                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Rectangle().fill(Color.black.opacity(0.3)).overlay(Image(systemName: "forward.end").foregroundStyle(.white.opacity(0.6)))
+            }
+        }
+        .frame(width: 96, height: 54).clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.5), lineWidth: 1))
     }
 }

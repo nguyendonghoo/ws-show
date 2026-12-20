@@ -89,7 +89,7 @@ struct SectionView: View {
             HStack(spacing: 8) {
                 Button { model.toggleCollapse(section.id) } label: {
                     Image(systemName: section.collapsed ? "chevron.right" : "chevron.down").frame(width: 14)
-                }.buttonStyle(.plain).foregroundStyle(Theme.muted)
+                }.buttonStyle(PressableStyle()).foregroundStyle(Theme.muted)
                 Text("\(index + 1)").font(Theme.display(13, weight: .heavy)).foregroundStyle(Theme.muted)
                 if model.renaming == section.id {
                     TextField(L("Section name", "Tên phần"), text: $name, onCommit: { model.renameSection(section.id, name); model.renaming = nil })
@@ -103,7 +103,7 @@ struct SectionView: View {
                         Label(L("Play section", "Chạy phần"), systemImage: "play.fill").font(Theme.body(12, weight: .bold))
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background(Capsule().fill(Theme.green.opacity(0.85))).contentShape(Capsule())
-                    }.buttonStyle(.plain).help(L("Play from the start of this section", "Chạy từ đầu phần này"))
+                    }.buttonStyle(PressableStyle()).help(L("Play from the start of this section", "Chạy từ đầu phần này"))
                 }
                 Spacer()
                 if model.mode == .edit {
@@ -196,7 +196,7 @@ struct BlockView: View {
             .frame(minHeight: model.mode == .edit ? 30 : 0)
             FlowLayout(spacing: 6) {
                 ForEach(Array(block.cells.enumerated()), id: \.element.id) { i, c in
-                    CellView(cell: c, ref: ref, index: i, liveIndex: isLive ? model.playback?.transport.liveItemIndex : nil)
+                    CellView(cell: c, ref: ref, index: i, live: isLive)
                 }
             }
         }
@@ -207,7 +207,7 @@ struct BlockView: View {
                     Image(systemName: "play.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 30, height: 30).background(Circle().fill(Theme.green)).contentShape(Circle())
                 }
-                .buttonStyle(.plain).help(L("Play live on output", "Chạy thật lên màn chiếu")).padding(6)
+                .buttonStyle(PressableStyle()).help(L("Play live on output", "Chạy thật lên màn chiếu")).padding(6)
             }
         }
         .background(RoundedRectangle(cornerRadius: Theme.radiusBlock).fill(Color(hex: 0x16181c)))
@@ -237,7 +237,7 @@ struct CellView: View {
     let cell: Cell
     let ref: CueRef
     let index: Int
-    let liveIndex: Int?
+    let live: Bool
     @State private var showVolume = false
 
     var item: MediaItem? { model.show.item(cell.media) }
@@ -263,13 +263,24 @@ struct CellView: View {
                         .background(Capsule().fill(cell.muted ? Theme.coral.opacity(0.85) : Color.black.opacity(0.65)))
                         .foregroundStyle(.white)
                     }
-                    .buttonStyle(.plain).padding(4)
+                    .buttonStyle(PressableStyle()).padding(4)
                     .help(L("Click: mute/unmute · Right-click: volume", "Bấm: bật/tắt tiếng gốc · Chuột phải: chỉnh âm lượng"))
                     .contextMenu { Button(L("Volume…", "Chỉnh âm lượng…")) { showVolume = true } }
                     .popover(isPresented: $showVolume) { CellVolumePopover(cellID: cell.id) }
                 }
-                if liveIndex == index {
-                    RoundedRectangle(cornerRadius: 8).stroke(Theme.orange, lineWidth: 3).frame(width: 120, height: 68)
+                if live, let p = model.playback?.cellProgress(ref), p.index == index {
+                    RoundedRectangle(cornerRadius: 6).stroke(Theme.orange, lineWidth: 3).frame(width: 120, height: 68)
+                    if let f = p.fraction {
+                        // playback timeline of this clip
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(Color.black.opacity(0.75))
+                            Rectangle().fill(Color.white).frame(width: 120 * f)
+                        }
+                        .frame(width: 120, height: 7)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .frame(width: 120, height: 68)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
                 }
             }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(model.problemMedia.contains(cell.media) ? Theme.coral : (selected ? Theme.peach : .clear), lineWidth: 2))
@@ -315,7 +326,7 @@ struct MusicLaneView: View {
                 Image(systemName: "music.note").foregroundStyle(Theme.yellow)
                 let playing = model.musicSectionID == section.id && (model.playback?.music.isPlaying ?? false)
                 Button { model.playback?.toggleLane(section.id) } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
                         ForEach(Array(lane.tracks.enumerated()), id: \.offset) { i, t in
@@ -340,10 +351,10 @@ struct MusicLaneView: View {
                 }.pickerStyle(.segmented).frame(width: 110).labelsHidden()
                 Button { model.updateLane(section.id) { $0.muted.toggle() } } label: {
                     Image(systemName: lane.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                }.buttonStyle(.plain).foregroundStyle(lane.muted ? Theme.coral : Theme.text)
+                }.buttonStyle(PressableStyle()).foregroundStyle(lane.muted ? Theme.coral : Theme.text)
                 Slider(value: Binding(get: { lane.volume }, set: { v in model.updateLane(section.id) { $0.volume = v } }), in: 0...1).frame(width: 90)
                 Text("\(Int((lane.volume * 100).rounded()))%").font(Theme.body(11)).monospacedDigit().frame(width: 34)
-                Button { model.playback?.music.nextTrack() } label: { Image(systemName: "forward.end.fill") }.buttonStyle(.plain)
+                Button { model.playback?.music.nextTrack() } label: { Image(systemName: "forward.end.fill") }.buttonStyle(PressableStyle())
                 Toggle(L("Auto", "Tự phát"), isOn: Binding(get: { lane.autoStart }, set: { v in model.updateLane(section.id) { $0.autoStart = v } }))
                     .toggleStyle(.switch).controlSize(.mini).font(Theme.body(11))
                     .help(L("Auto-play on section enter", "Tự phát khi vào phần"))
@@ -361,7 +372,7 @@ struct MusicLaneView: View {
             }
         } else if model.mode == .edit {
             Button(L("+ Music", "+ Nhạc nền")) { model.setLane(section.id, MusicLane(tracks: [])) }
-                .buttonStyle(.plain).font(Theme.body(12, weight: .semibold)).foregroundStyle(Theme.yellow.opacity(0.8))
+                .buttonStyle(PressableStyle()).font(Theme.body(12, weight: .semibold)).foregroundStyle(Theme.yellow.opacity(0.8))
         }
     }
 }

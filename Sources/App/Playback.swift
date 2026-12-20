@@ -200,6 +200,21 @@ final class Playback {
     }
     // MARK: display helpers
 
+    /// Which cell of the live block is on screen, and how far through it (nil fraction for images).
+    func cellProgress(_ ref: CueRef) -> (index: Int, fraction: Double?)? {
+        guard transport.live == ref, let m = model, let b = m.show.block(ref) else { return nil }
+        if b.cells.allSatisfy({ m.show.item($0.media)?.kind == .image }) {
+            return (engine.current?.imageIndex ?? transport.liveItemIndex, nil)
+        }
+        let durs = b.cells.map { m.show.item($0.media)?.duration ?? 0 }
+        var t = position
+        for (i, d) in durs.enumerated() {
+            if t < d || i == durs.count - 1 { return (i, d > 0 ? min(1, max(0, t / d)) : nil) }
+            t -= d
+        }
+        return nil
+    }
+
     var liveTitle: String { title(transport.live) }
     var nextTitle: String { title(transport.next) }
 
