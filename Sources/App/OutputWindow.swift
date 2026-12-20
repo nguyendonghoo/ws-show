@@ -117,10 +117,9 @@ final class OutputWindowController {
             let stillThere = Self.externalScreens.contains { w.screen != nil && Self.displayID($0) == Self.displayID(w.screen!) }
             if !stillThere || w.screen == Self.consoleScreen { close(); currentScreenName = nil }
         }
-        if window == nil || isWindowed {
-            if externalScreen != nil && !forceWindowed { attach(); return }
-            if window == nil && (forceWindowed || externalScreen == nil) { showWindowed() }
-        }
+        // Replug → back to fullscreen. Losing the display never opens a window over the console:
+        // content keeps running in the console preview until a display returns.
+        if (window == nil || isWindowed), externalScreen != nil, !forceWindowed { attach(); return }
         onScreenChange?(currentScreenName)
     }
 

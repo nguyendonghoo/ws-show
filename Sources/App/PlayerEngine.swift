@@ -163,7 +163,6 @@ final class PlayerEngine {
         if kinds.allSatisfy({ $0 == .image }) {
             slot.isLoop = block.settings.playMode == .loop
             showImage(in: slot, block: block, index: itemIndex, fade: 0)
-            if block.settings.playMode != .hold { scheduleImageTimer(slot, block: block) }
             return slot
         }
         let urls = block.cells.compactMap { show.item($0.media).map(store.url(for:)) }
@@ -319,9 +318,18 @@ final class PlayerEngine {
 
     // MARK: transitions
 
+    private var waitingSlot: Slot?          // incoming slot still waiting for its first frame
+    private var waitingOutgoing: Slot?      // what was on screen before it
+
     private func transitionTo(_ slot: Slot, transition: TransitionKind, seconds: Double) {
         finishNow()
-        let old = current
+        var old = current
+        if let w = waitingSlot {
+            // A new cue arrived before the previous one ever faded in: drop it, keep fading from what is really on screen.
+            old = waitingOutgoing
+            w.tearDown()
+            waitingSlot = nil; waitingOutgoing = nil
+        }
         current = slot
         outContent.addSublayer(slot.out)
         prevContent.addSublayer(slot.prev)
@@ -331,11 +339,16 @@ final class PlayerEngine {
 
         let begin = { [weak self] in
             guard let self, slot === self.current else { return }
+            self.waitingSlot = nil; self.waitingOutgoing = nil
+            if slot.player == nil, let b = self.show.block(slot.cue), b.settings.playMode != .hold {
+                self.scheduleImageTimer(slot, block: b)
+            }
             slot.player?.play()
             self.runFade(incoming: slot, outgoing: old, seconds: secs, throughBlack: transition == .fadeThroughBlack)
         }
         // Wait for the first frame (max 3 s) so a fade never goes through black by accident.
         if let pl = slot.outPlayerLayer, !pl.isReadyForDisplay {
+            waitingSlot = slot; waitingOutgoing = old
             var fired = false
             let fire = { if !fired { fired = true; slot.readyObservation = nil; begin() } }
             slot.readyObservation = pl.observe(\.isReadyForDisplay, options: [.new]) { l, _ in
@@ -349,7 +362,6 @@ final class PlayerEngine {
     }
 
     private func runFade(incoming: Slot, outgoing: Slot?, seconds: Double, throughBlack: Bool) {
-        let target = incoming.gain
         let startOut = outgoing?.player?.volume ?? 0
         let finish = { [weak self] in
             guard let self else { return }
@@ -358,7 +370,7 @@ final class PlayerEngine {
             incoming.setOpacity(1)
             incoming.out.removeAllAnimations(); incoming.prev.removeAllAnimations()
             CATransaction.commit()
-            incoming.player?.volume = target
+            incoming.player?.volume = incoming.gain
             if let o = outgoing { self.retire(o) }
             self.pendingFinish = nil
             self.onTransitionFinished?()
@@ -387,13 +399,14 @@ final class PlayerEngine {
         }
         // Audio ramps (AVPlayer volume is not animatable).
         let start = CACurrentMediaTime()
-        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { _ in
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [unowned self] _ in
             MainActor.assumeIsolated {
                 let t = CACurrentMediaTime() - start
                 let pOut = Float(min(1, t / outDur))
                 let pIn = Float(max(0, min(1, (t - inDelay) / inDur)))
-                outgoing?.player?.volume = startOut * (1 - pOut)
-                incoming.player?.volume = target * pIn
+                let muted = self.masterGain == 0
+                outgoing?.player?.volume = muted ? 0 : startOut * (1 - pOut)
+                incoming.player?.volume = incoming.gain * pIn
                 if t >= seconds { finish() }
             }
         }
@@ -436,6 +449,7 @@ final class PlayerEngine {
 
     func stopAll() {
         allSlots.forEach { $0.tearDown() }
+        waitingOutgoing?.tearDown(); waitingSlot = nil; waitingOutgoing = nil
         current = nil; parked = nil; preloaded = nil; outgoing = []
     }
 }

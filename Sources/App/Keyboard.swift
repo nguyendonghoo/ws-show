@@ -30,7 +30,7 @@ final class Keyboard {
             }
             return e
         }
-        guard mods.isEmpty, !e.isARepeat || e.keyCode == 123 || e.keyCode == 124 else { return nil }
+        guard mods.isEmpty, !e.isARepeat else { return nil }   // holding a key must never step through cues
         switch e.keyCode {
         case 49, 124: pb.go(); return nil                  // space, →
         case 123: pb.back(); return nil                     // ←
