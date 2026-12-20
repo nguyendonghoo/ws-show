@@ -41,11 +41,16 @@ final class OutputWindowController {
 
     var externalScreen: NSScreen? {
         let preferred = UInt32(UserDefaults.standard.integer(forKey: "outputDisplayID"))
-        return Self.externalScreens.first { Self.displayID($0) == preferred } ?? Self.externalScreens.first
+        // AirPlay displays get a new id on every connection: fall back to the remembered name
+        let name = UserDefaults.standard.string(forKey: "outputDisplayName")
+        return Self.externalScreens.first { Self.displayID($0) == preferred }
+            ?? Self.externalScreens.first { $0.localizedName == name }
+            ?? Self.externalScreens.first
     }
 
     func choose(screen: NSScreen) {
         UserDefaults.standard.set(Int(Self.displayID(screen)), forKey: "outputDisplayID")
+        UserDefaults.standard.set(screen.localizedName, forKey: "outputDisplayName")
         attach()
     }
 

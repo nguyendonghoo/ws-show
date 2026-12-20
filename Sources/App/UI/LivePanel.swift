@@ -52,12 +52,14 @@ struct LivePanel: View {
 
 struct OutputBadge: View {
     @Bindable var pb: Playback
+    @State private var showCast = false
     var body: some View {
         Menu {
             ForEach(OutputWindowController.externalScreens, id: \.self) { s in
                 Button(s.localizedName) { pb.output.choose(screen: s) }
             }
             Divider()
+            Button(L("Cast to a TV over Wi‑Fi (AirPlay)…", "Chiếu lên TV qua Wi‑Fi (AirPlay)…")) { showCast = true }
             Toggle(L("Windowed output (one-screen rehearsal)", "Màn chiếu dạng cửa sổ (thử trên 1 màn)"), isOn: Binding(get: { pb.output.forceWindowed }, set: { pb.output.forceWindowed = $0 }))
         } label: {
             HStack(spacing: 6) {
@@ -67,6 +69,35 @@ struct OutputBadge: View {
             }
         }
         .menuStyle(.borderlessButton).fixedSize()
+        .popover(isPresented: $showCast, arrowEdge: .bottom) { CastHelp() }
+    }
+}
+
+/// No public API connects an AirPlay display for us: macOS does it, then the TV is an ordinary external screen.
+struct CastHelp: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Cast to a TV over Wi‑Fi", "Chiếu lên TV qua Wi‑Fi")).font(Theme.body(15, weight: .bold))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("1. Open Display settings (button below), click  +  and pick the TV under AirPlay.",
+                       "1. Mở Cài đặt Màn hình (nút bên dưới), bấm  +  rồi chọn TV trong mục AirPlay."))
+                Text(L("   Or: menu bar → Screen Mirroring icon → pick the TV.",
+                       "   Hoặc: thanh menu → biểu tượng Phản chiếu màn hình → chọn TV."))
+                Text(L("2. Choose “Use as Separate Display” / Extended — NOT mirror.",
+                       "2. Chọn “Dùng làm màn hình riêng” (mở rộng) — KHÔNG chọn phản chiếu."))
+                Text(L("3. Come back here: the TV now appears in the Output menu. Pick it.",
+                       "3. Quay lại đây: TV hiện trong menu Màn ra. Chọn TV."))
+            }.font(Theme.body(12))
+            Text(L("Wi‑Fi adds ~0.5–1 s delay and can drop if the network is busy. Keep the Mac near the router, same network as the TV, and keep an HDMI cable as backup.",
+                   "Wi‑Fi trễ khoảng 0,5–1 giây và có thể rớt khi mạng đông. Để Mac gần router, cùng mạng với TV, và vẫn chuẩn bị dây HDMI dự phòng."))
+                .font(Theme.body(11)).foregroundStyle(Theme.yellow).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button(L("Open Display settings", "Mở Cài đặt Màn hình")) {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!)
+                }.buttonStyle(PillButton(color: Theme.blue, active: true))
+            }
+        }
+        .padding(16).frame(width: 380)
     }
 }
 
