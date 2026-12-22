@@ -180,7 +180,7 @@ func call(_ name: String, _ a: [String: Any]) async throws -> String {
         for n in names {
             guard let m = findMedia(n, in: show) else { throw ToolError(message: "unknown media \"\(n)\"") }
             show = removeMedia(m.id, from: show)
-            if !m.linked { try? FileManager.default.removeItem(at: store.url(for: m)) }
+            store.removeCopiedFile(for: m)
             try? FileManager.default.removeItem(at: store.thumbsDir.appendingPathComponent("\(m.id).jpg"))
             removed.append(m.name)
         }

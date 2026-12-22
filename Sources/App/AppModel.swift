@@ -319,7 +319,7 @@ final class AppModel {
         commit { $0 = removeMedia(id, from: $0) }
         selection = []; selectedBlock = nil
         if let store {
-            if !item.linked { try? FileManager.default.removeItem(at: store.url(for: item)) }
+            store.removeCopiedFile(for: item)
             try? FileManager.default.removeItem(at: store.thumbsDir.appendingPathComponent("\(id).jpg"))
         }
         thumbCache[id] = nil

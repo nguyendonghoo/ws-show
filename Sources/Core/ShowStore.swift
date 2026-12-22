@@ -58,6 +58,19 @@ final class ShowStore {
         return try? JSONDecoder().decode(LiveState.self, from: d)
     }
 
+    /// show.json may come from someone else, so its paths are untrusted: only a plain file that really
+    /// sits in this show's media folder is ever deleted (no "..", no folders, no symlinked media/).
+    func removeCopiedFile(for item: MediaItem) {
+        guard !item.linked else { return }
+        let file = url(for: item)
+        let realMedia = folder.resolvingSymlinksInPath().appendingPathComponent("media")
+        var isDirectory: ObjCBool = false
+        guard file.deletingLastPathComponent().resolvingSymlinksInPath().path == realMedia.path,
+              FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory), !isDirectory.boolValue
+        else { return }
+        try? FileManager.default.removeItem(at: file)
+    }
+
     func url(for item: MediaItem) -> URL {
         if item.linked {
             if let bm = item.bookmark {
