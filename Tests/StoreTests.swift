@@ -63,6 +63,61 @@ func storeTests() {
         let c = s.newCell(media: s.media[0].id)
         check(c.muted && c.volume == 0.5, "cell takes show defaults")
     }
+    suite("remove_deletes_only_copied_files_inside_media") {
+        let fm = FileManager.default
+        let parent = tmpDir()
+        let store = try ShowStore.create(named: "Gala", in: parent)
+        func item(_ path: String, linked: Bool = false) -> MediaItem {
+            MediaItem(id: UUID(), name: "x", kind: .video, path: path, linked: linked, bookmark: nil, duration: nil)
+        }
+        func file(_ url: URL) throws -> URL { try Data("x".utf8).write(to: url); return url }
+
+        let copied = try file(store.mediaDir.appendingPathComponent("a.mp4"))
+        store.removeCopiedFile(for: item("media/a.mp4"))
+        check(!fm.fileExists(atPath: copied.path), "copied file is deleted")
+
+        let outside = try file(parent.appendingPathComponent("outside.mp4"))
+        store.removeCopiedFile(for: item("../outside.mp4"))
+        store.removeCopiedFile(for: item("media/../../outside.mp4"))
+        check(fm.fileExists(atPath: outside.path), "path escaping the show is kept")
+
+        let showFile = try file(store.showURL)
+        store.removeCopiedFile(for: item("show.json"))
+        check(fm.fileExists(atPath: showFile.path), "file outside media/ is kept")
+
+        let sub = store.mediaDir.appendingPathComponent("sub")
+        try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+        store.removeCopiedFile(for: item("media/sub"))
+        store.removeCopiedFile(for: item("media"))
+        check(fm.fileExists(atPath: sub.path), "folders are kept")
+
+        let linked = try file(store.mediaDir.appendingPathComponent("l.mp4"))
+        store.removeCopiedFile(for: item("media/l.mp4", linked: true))
+        check(fm.fileExists(atPath: linked.path), "linked file is kept")
+    }
+    suite("remove_ignores_media_folder_symlinked_elsewhere") {
+        let fm = FileManager.default
+        let elsewhere = tmpDir()
+        let victim = elsewhere.appendingPathComponent("a.mp4")
+        try Data("x".utf8).write(to: victim)
+        let store = try ShowStore.create(named: "Gala", in: tmpDir())
+        try fm.removeItem(at: store.mediaDir)
+        try fm.createSymbolicLink(at: store.mediaDir, withDestinationURL: elsewhere)
+        store.removeCopiedFile(for: MediaItem(id: UUID(), name: "x", kind: .video, path: "media/a.mp4", linked: false, bookmark: nil, duration: nil))
+        check(fm.fileExists(atPath: victim.path), "file behind a symlinked media/ is kept")
+    }
+    suite("remove_ignores_dotdot_behind_a_symlink") {
+        let fm = FileManager.default
+        let elsewhere = tmpDir()
+        let inner = elsewhere.appendingPathComponent("inner")
+        try fm.createDirectory(at: inner, withIntermediateDirectories: true)
+        let victim = elsewhere.appendingPathComponent("a.mp4")
+        try Data("x".utf8).write(to: victim)
+        let store = try ShowStore.create(named: "Gala", in: tmpDir())
+        try fm.createSymbolicLink(at: store.mediaDir.appendingPathComponent("link"), withDestinationURL: inner)
+        store.removeCopiedFile(for: MediaItem(id: UUID(), name: "x", kind: .video, path: "media/link/../a.mp4", linked: false, bookmark: nil, duration: nil))
+        check(fm.fileExists(atPath: victim.path), "file reached through symlink + .. is kept")
+    }
     suite("section_music_roundtrip") {
         let store = try ShowStore.create(named: "Gala", in: tmpDir())
         var s = sampleShow()

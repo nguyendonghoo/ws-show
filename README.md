@@ -8,10 +8,11 @@ Measured on M4 Pro (1080p loop + crossfade): **~61 MB physical memory, ~4% CPU p
 ```bash
 scripts/build.sh                 # → build/WS Show.app (copy it to /Applications if you like)
 open "build/WS Show.app"
-scripts/test.sh                  # unit tests (143)
+scripts/make-samples.sh          # sample media in samples/ (needs ffmpeg), required by the tests
+scripts/test.sh                  # unit tests (150)
 scripts/scenario.sh              # in-app operator scenarios (clicks at start/middle/end, races, backup bg…)
 ```
-Samples for practice: `scripts/make-samples.sh && scripts/make-demo-show.sh` → `samples/Demo.wsshow`.
+Practice show: after `make-samples.sh`, run `scripts/make-demo-show.sh` → `samples/Demo.wsshow`.
 
 ## How it works
 - **Show** = folder `Name.wsshow/` (`show.json` + `media/`). Files are copied in (safe to move to another Mac) unless you choose "Link original files".
@@ -76,5 +77,5 @@ Example request to an agent: *"Create the show Gala 2027 in ~/Shows, import the 
 macOS 14+, Apple Silicon, Swift toolchain (Command Line Tools). Built with plain `swiftc` — no Xcode project needed.
 
 ## License
-Code: MIT (see `LICENSE`). Fonts in `Resources/` (Bricolage Grotesque, Nunito) are under the SIL Open Font License 1.1.
+Code: MIT (see `LICENSE`). Fonts in `Resources/` (Bricolage Grotesque, Nunito) are under the SIL Open Font License 1.1 (see `Resources/OFL-*.txt`).
 The Wondersound name and logo (`assets/`, `Resources/wondersound-white.svg`, app icon) are trademarks of Wondersound Music Center and are not covered by the MIT license — replace them in your own builds.
